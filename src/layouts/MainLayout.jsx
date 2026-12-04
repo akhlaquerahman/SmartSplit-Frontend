@@ -114,7 +114,11 @@ const MainLayout = ({ children }) => {
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -271,7 +275,7 @@ const MainLayout = ({ children }) => {
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative bg-white dark:bg-transparent">
           
           {/* Top Navbar */}
-          <header className="h-16 shrink-0 flex items-center justify-between px-4 md:px-8 border-b border-slate-200 dark:border-white/5 bg-white/80 dark:bg-[#111111]/80 backdrop-blur-xl z-30 sticky top-0">
+          <header className="h-16 shrink-0 flex items-center justify-between px-4 md:px-8 border-b border-slate-200 dark:border-white/5 bg-white/80 dark:bg-[#111111]/80 backdrop-blur-xl z-40 sticky top-0">
             <div className="flex items-center gap-2 md:gap-3">
               {/* Logo on mobile header */}
               <div className="flex md:hidden items-center gap-2 mr-2">
@@ -301,9 +305,12 @@ const MainLayout = ({ children }) => {
               {/* Top Navbar Notification Bell Dropdown */}
               <div className="relative" ref={notificationMenuRef}>
                 <button 
-                  onClick={() => setShowNotificationMenu(!showNotificationMenu)}
+                  onClick={() => {
+                    setShowTopProfileMenu(false);
+                    setShowNotificationMenu((prev) => !prev);
+                  }}
                   title={totalUnread > 0 ? `${totalUnread} unread message(s)` : 'Notifications'}
-                  className="p-2 md:p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 dark:text-slate-400 transition-colors relative"
+                  className="p-2 md:p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 dark:text-slate-400 transition-colors relative cursor-pointer"
                 >
                   <Bell size={20} />
                   {totalUnread > 0 ? (
@@ -322,7 +329,7 @@ const MainLayout = ({ children }) => {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute top-full right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-white/10 shadow-2xl rounded-2xl overflow-hidden z-50"
+                      className="fixed left-3 right-3 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-white/10 shadow-2xl rounded-2xl overflow-hidden z-50"
                     >
                       {/* Dropdown Header */}
                       <div className="p-3.5 px-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/50">
@@ -429,7 +436,10 @@ const MainLayout = ({ children }) => {
               {/* Top Navbar Profile Dropdown */}
               <div className="relative" ref={topProfileMenuRef}>
                 <button 
-                  onClick={() => setShowTopProfileMenu(!showTopProfileMenu)}
+                  onClick={() => {
+                    setShowNotificationMenu(false);
+                    setShowTopProfileMenu((prev) => !prev);
+                  }}
                   className="flex items-center gap-2 p-1 md:pl-1.5 md:pr-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/5 transition-colors border border-transparent dark:hover:border-white/10"
                 >
                   <img src={user?.avatar} alt={user?.name} className="w-8 h-8 md:w-8 md:h-8 rounded-full border border-slate-200 dark:border-slate-700 object-cover" />
