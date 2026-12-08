@@ -112,6 +112,7 @@ const AdminLayout = ({ children }) => {
     {
       title: 'Monitoring',
       items: [
+        { path: '/admin/whatsapp', icon: MessageSquare, label: 'WhatsApp Gateway' },
         { path: '/admin/logs', icon: FileText, label: 'System Logs' },
         ...(user?.isAppOwner ? [{ path: '/admin/database-explorer', icon: Database, label: 'Database' }] : []),
       ]

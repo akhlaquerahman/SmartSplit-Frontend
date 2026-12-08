@@ -40,6 +40,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Barcode from 'react-barcode';
 import { motion, AnimatePresence } from 'framer-motion';
 import { generateWhatsAppStatementImage } from '../../utils/whatsappReportImage';
+import WhatsAppReportModal from './WhatsAppReportModal';
 import ProofViewer from '../ProofViewer';
 import useGroupStore from '../../store/useGroupStore';
 
@@ -469,10 +470,6 @@ const EnterpriseGroupReport = React.forwardRef(({
   // =========================================================================
   // ENTERPRISE PDF-GRADE WHATSAPP REPORT IMAGE GENERATION
   // =========================================================================
-  const isMobileClient = () =>
-    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
   const handleShareOnWhatsApp = async () => {
     if (isGeneratingImage) return;
     setIsGeneratingImage(true);
@@ -491,28 +488,12 @@ const EnterpriseGroupReport = React.forwardRef(({
       });
 
       const fileName = `SmartSplit_Report_${groupName.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
-      const isMobileDevice = isMobileClient();
 
-      // Automatically try copying ONLY PNG image to clipboard if browser allows
-      let copied = false;
-      try {
-        if (navigator.clipboard && window.ClipboardItem) {
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'image/png': blob })
-          ]);
-          copied = true;
-        }
-      } catch (clipErr) {
-        console.log('Clipboard write will trigger on WhatsApp button click:', clipErr);
-      }
-
-      // Present the 2-option modal (Download vs Send on WhatsApp / Open WhatsApp & Paste)
       setWhatsappModalData({
         imageUrl,
         blob,
         fileName,
-        isMobileDevice,
-        copiedToClipboard: copied
+        reportId
       });
     } catch (err) {
       console.error('Error generating WhatsApp report image:', err);
@@ -526,54 +507,6 @@ const EnterpriseGroupReport = React.forwardRef(({
   useImperativeHandle(ref, () => ({
     shareOnWhatsApp: handleShareOnWhatsApp
   }));
-
-  const handleDownloadImageFile = () => {
-    if (!whatsappModalData?.imageUrl) return;
-    const a = document.createElement('a');
-    a.href = whatsappModalData.imageUrl;
-    a.download = whatsappModalData.fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
-
-  const copyReportPngToClipboard = async () => {
-    if (!whatsappModalData?.blob || !navigator.clipboard || !window.ClipboardItem) {
-      return false;
-    }
-    try {
-      await navigator.clipboard.write([
-        new ClipboardItem({ 'image/png': whatsappModalData.blob })
-      ]);
-      setWhatsappModalData((prev) => (prev ? { ...prev, copiedToClipboard: true } : prev));
-      return true;
-    } catch (err) {
-      console.error('Clipboard image copy failed:', err);
-      return false;
-    }
-  };
-
-  const handleOpenWhatsAppWeb = async () => {
-    if (!whatsappModalData) return;
-
-    const isMobile = whatsappModalData.isMobileDevice || isMobileClient();
-
-    // Copy PNG image to clipboard inside direct user click gesture (never download on Send click)
-    const copied = await copyReportPngToClipboard();
-
-    // Mobile flow: open WhatsApp mobile app directly (no multi-app share sheet, no auto-download)
-    if (isMobile) {
-      window.location.href = 'whatsapp://send';
-      return;
-    }
-
-    // Desktop flow: open WhatsApp Web in a new tab so user can paste the copied PNG via Ctrl+V
-    if (!copied) {
-      alert('Your browser blocked automatic image copy. Please click "Download" to attach it in WhatsApp.');
-    }
-
-    window.open('https://web.whatsapp.com/', '_blank', 'noopener,noreferrer');
-  };
 
   return (
     <div className="w-full space-y-6">
@@ -781,6 +714,15 @@ const EnterpriseGroupReport = React.forwardRef(({
                       const member = members.find(m => (m.user?._id || m.user || '').toString() === memberId);
                       const balance = record.netBalance || 0;
                       const isMe = currentUser?._id && memberId === currentUser._id.toString();
+                      const memberMobile = (
+                        member?.user?.mobile ||
+                        member?.user?.mobileNumber ||
+                        member?.user?.phone ||
+                        record.user?.mobile ||
+                        record.user?.mobileNumber ||
+                        record.user?.phone ||
+                        ''
+                      ).trim();
 
                       return (
                         <tr 
@@ -815,7 +757,12 @@ const EnterpriseGroupReport = React.forwardRef(({
                                 <Info size={10} /> Details
                               </span>
                             </div>
-                            <div className="text-[7px] sm:text-xs text-slate-400 hidden xs:block truncate max-w-[110px] sm:max-w-none">{member?.user?.email || record.user?.email}</div>
+                            {memberMobile && (
+                              <div className="text-[7px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1 mt-0.5 truncate max-w-[115px] sm:max-w-none">
+                                <Phone size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0 hidden sm:inline" />
+                                <span>{memberMobile}</span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right font-semibold text-[8px] sm:text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             ₹{Number(record.totalPaid || 0).toFixed(2)}
@@ -1423,146 +1370,16 @@ const EnterpriseGroupReport = React.forwardRef(({
       </div>
 
       {/* ========================================================================= */}
-      {/* WHATSAPP HIGH-RESOLUTION SHARE MODAL                                      */}
+      {/* WHATSAPP ENTERPRISE DIRECT DISPATCH MODAL                                 */}
       {/* ========================================================================= */}
-      <AnimatePresence>
-        {whatsappModalData && (
-          <div 
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
-            onClick={() => setWhatsappModalData(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[92vh]"
-            >
-              {/* Header */}
-              <div className="p-5 border-b border-slate-100 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <WhatsAppIcon className="w-6 h-6 fill-white" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-slate-900 dark:text-white">
-                      Share Report on WhatsApp
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Ultra High-Definition • Lossless PNG • Complete Single Image
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setWhatsappModalData(null)}
-                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors cursor-pointer"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {/* Body */}
-              <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-                {/* Status Notice */}
-                <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl flex items-start gap-3 text-xs text-emerald-900 dark:text-emerald-200">
-                  <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-extrabold text-sm">Report Image Ready in PDF-Grade HD!</p>
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
-                      {whatsappModalData.isMobileDevice
-                        ? 'Tap "Download" to save the image, or "Send on WhatsApp" to copy the HD image and open WhatsApp directly.'
-                        : whatsappModalData.copiedToClipboard
-                          ? 'HD image is copied to your clipboard. Click "Open WhatsApp & Paste", select any friend/group, and press Ctrl+V!'
-                          : 'Click "Open WhatsApp & Paste" below — it will copy the HD image to your clipboard and open WhatsApp Web.'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Crystal-Clear Image Preview */}
-                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-slate-50 dark:bg-slate-950/60 relative group">
-                  <div className="max-h-[300px] overflow-y-auto p-2 scrollbar-thin">
-                    <img
-                      src={whatsappModalData.imageUrl}
-                      alt="WhatsApp Report Preview"
-                      className="w-full rounded-xl shadow-xs"
-                    />
-                  </div>
-                  <div className="p-2.5 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                    <span className="text-[11px] font-bold text-slate-500 truncate">
-                      {whatsappModalData.fileName}
-                    </span>
-                    <span className="text-[10px] font-black uppercase text-emerald-600 bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 rounded-full">
-                      Zoom-Safe Ultra HD
-                    </span>
-                  </div>
-                </div>
-
-                {/* 3 Step Instruction Guide */}
-                <div className="bg-slate-50 dark:bg-slate-950/60 p-3.5 rounded-2xl border border-slate-100 dark:border-slate-800 text-xs space-y-2">
-                  <p className="font-extrabold uppercase text-[10px] text-slate-400 tracking-wider">
-                    How it works
-                  </p>
-                  {whatsappModalData.isMobileDevice ? (
-                    <>
-                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                        <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 text-[10px] font-bold flex items-center justify-center shrink-0">1</span>
-                        <span>Tap <strong>Send on WhatsApp</strong> — copies the HD report image and opens WhatsApp directly.</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                        <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 text-[10px] font-bold flex items-center justify-center shrink-0">2</span>
-                        <span>Select any friend, contact, or WhatsApp group in WhatsApp.</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                        <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 text-[10px] font-bold flex items-center justify-center shrink-0">3</span>
-                        <span>Paste the copied image from keyboard (or Download &amp; attach) and hit Send!</span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                        <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 text-[10px] font-bold flex items-center justify-center shrink-0">1</span>
-                        <span>Click <strong>Open WhatsApp &amp; Paste</strong> — copies the HD report image (no text) and opens WhatsApp Web.</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                        <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 text-[10px] font-bold flex items-center justify-center shrink-0">2</span>
-                        <span>Select any friend, contact, or WhatsApp group.</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                        <span className="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 text-[10px] font-bold flex items-center justify-center shrink-0">3</span>
-                        <span>Press <strong>Ctrl + V</strong> (Paste) and hit Send — the crisp statement image attaches immediately!</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Modal Footer Actions - Always single horizontal row */}
-              <div className="p-3.5 sm:p-4 sm:px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex flex-nowrap items-center justify-between gap-2 sm:gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleDownloadImageFile}
-                  className="px-3 sm:px-4 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
-                >
-                  <Download size={14} className="shrink-0" />
-                  <span>Download</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleOpenWhatsAppWeb}
-                  className="flex-1 sm:flex-initial px-3.5 sm:px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] sm:text-xs font-black transition-all shadow-md shadow-emerald-600/30 active:scale-95 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
-                >
-                  <WhatsAppIcon className="w-4 h-4 fill-white shrink-0" />
-                  <span>{whatsappModalData.isMobileDevice ? 'Send on WhatsApp' : 'Open WhatsApp & Paste'}</span>
-                  <ExternalLink size={13} className="shrink-0" />
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <WhatsAppReportModal
+        modalData={whatsappModalData}
+        onClose={() => setWhatsappModalData(null)}
+        group={group}
+        summary={summary}
+        totalSettledAmount={totalSettledAmount}
+        currentUser={currentUser}
+      />
 
       {/* ========================================================================= */}
       {/* EXPENSE DETAILS & AUDIT HISTORY MODAL                                     */}

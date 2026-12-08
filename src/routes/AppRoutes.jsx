@@ -25,6 +25,7 @@ import AdminExpenses from '../admin/pages/Expenses';
 import AdminSettlements from '../admin/pages/Settlements';
 import AdminLogs from '../admin/pages/Logs';
 import AdminReport from '../admin/pages/AdminReport';
+import AdminWhatsAppGateway from '../admin/pages/WhatsAppGateway';
 import DatabaseExplorer from '../admin/pages/DatabaseExplorer';
 
 // AI Studio Imports
@@ -89,6 +90,7 @@ const AppRoutes = () => {
       <Route path="/admin/settlements" element={<AdminProtectedRoute><AdminSettlements /></AdminProtectedRoute>} />
       <Route path="/admin/logs" element={<AdminProtectedRoute><AdminLogs /></AdminProtectedRoute>} />
       <Route path="/admin/reports" element={<AdminProtectedRoute><AdminReport /></AdminProtectedRoute>} />
+      <Route path="/admin/whatsapp" element={<AdminProtectedRoute><AdminWhatsAppGateway /></AdminProtectedRoute>} />
       <Route path="/admin/database-explorer" element={<AppOwnerProtectedRoute><DatabaseExplorer /></AppOwnerProtectedRoute>} />
       
       {/* AI Studio Routes */}

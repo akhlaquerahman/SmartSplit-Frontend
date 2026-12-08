@@ -133,10 +133,36 @@ export const generateWhatsAppStatementImage = async ({
     y += 26;
   }
 
+  // Member summary rows (show mobile number beneath name when present)
+  const memberRows = memberList.map((rec) => {
+    const mId = (rec.user?._id || rec.user || '').toString();
+    const mem = members.find((m) => (m.user?._id || m.user || '').toString() === mId);
+    const mName = mem?.user?.name || rec.user?.name || 'Member';
+    const mMobile = (
+      mem?.user?.mobile ||
+      mem?.user?.mobileNumber ||
+      mem?.user?.phone ||
+      rec.user?.mobile ||
+      rec.user?.mobileNumber ||
+      rec.user?.phone ||
+      ''
+    ).trim();
+    return {
+      mName,
+      mMobile,
+      role: mem?.role,
+      paid: Number(rec.totalPaid || 0),
+      share: Number(rec.totalShare || 0),
+      bal: Number(rec.netBalance || 0),
+      rowHeight: mMobile ? 54 : 44
+    };
+  });
+  const memRowsTotalH = memberRows.length > 0 ? memberRows.reduce((s, r) => s + r.rowHeight, 0) : 44;
+
   // Member summary section
   y += 34; // section title
   y += 40; // table header
-  y += Math.max(1, memberList.length) * 44; // rows
+  y += memRowsTotalH; // rows
   y += 28; // gap
 
   // Settlements section
@@ -370,7 +396,7 @@ export const generateWhatsAppStatementImage = async ({
   // 5. Member Financial Summary Table
   drawSectionTitle('Member Financial Summary', `${members.length} Total Members`);
 
-  const memTableH = 40 + Math.max(1, memberList.length) * 44;
+  const memTableH = 40 + memRowsTotalH;
   drawRoundedRect(ctx, PAD, curY, CONTENT_W, memTableH, 16);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
@@ -396,14 +422,9 @@ export const generateWhatsAppStatementImage = async ({
   ctx.fillText('NET BALANCE', WIDTH - PAD - 20, curY + 20);
 
   let rowY = curY + 40;
-  memberList.forEach((rec, idx) => {
-    const mId = (rec.user?._id || rec.user || '').toString();
-    const mem = members.find((m) => (m.user?._id || m.user || '').toString() === mId);
-    const mName = mem?.user?.name || rec.user?.name || 'Member';
-    const role = mem?.role;
-    const paid = Number(rec.totalPaid || 0);
-    const share = Number(rec.totalShare || 0);
-    const bal = Number(rec.netBalance || 0);
+  memberRows.forEach((row, idx) => {
+    const { mName, mMobile, role, paid, share, bal, rowHeight } = row;
+    const midY = rowY + rowHeight / 2;
 
     if (idx > 0) {
       ctx.strokeStyle = '#F1F5F9';
@@ -417,42 +438,50 @@ export const generateWhatsAppStatementImage = async ({
     ctx.fillStyle = '#64748B';
     ctx.font = `700 13px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
-    ctx.fillText(`${idx + 1}`, PAD + 28, rowY + 22);
+    ctx.fillText(`${idx + 1}`, PAD + 28, midY);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#0F172A';
     ctx.font = `700 14px ${FONT_FAMILY}`;
-    ctx.fillText(mName, PAD + 62, rowY + 22);
+    const nameY = mMobile ? rowY + 19 : midY;
+    ctx.fillText(mName, PAD + 62, nameY);
 
     if (role === 'admin') {
       const nw = ctx.measureText(mName).width;
-      drawRoundedRect(ctx, PAD + 72 + nw, rowY + 12, 52, 20, 6);
+      drawRoundedRect(ctx, PAD + 72 + nw, nameY - 10, 52, 20, 6);
       ctx.fillStyle = '#FEF3C7';
       ctx.fill();
       ctx.fillStyle = '#B45309';
       ctx.font = `800 10px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
-      ctx.fillText('ADMIN', PAD + 72 + nw + 26, rowY + 22);
+      ctx.fillText('ADMIN', PAD + 72 + nw + 26, nameY);
+    }
+
+    if (mMobile) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#64748B';
+      ctx.font = `600 11px ${FONT_FAMILY}`;
+      ctx.fillText(mMobile, PAD + 62, rowY + 38);
     }
 
     ctx.textAlign = 'right';
     ctx.fillStyle = '#334155';
     ctx.font = `700 14px ${FONT_FAMILY}`;
-    ctx.fillText(formatCurrency(paid), PAD + 680, rowY + 22);
-    ctx.fillText(formatCurrency(share), PAD + 880, rowY + 22);
+    ctx.fillText(formatCurrency(paid), PAD + 680, midY);
+    ctx.fillText(formatCurrency(share), PAD + 880, midY);
 
     const balLabel =
       bal > 0.005 ? `+${formatCurrency(bal)}` : bal < -0.005 ? `-${formatCurrency(Math.abs(bal))}` : 'SETTLED';
     const pillW = Math.max(96, ctx.measureText(balLabel).width + 26);
-    drawRoundedRect(ctx, WIDTH - PAD - 20 - pillW, rowY + 9, pillW, 26, 13);
+    drawRoundedRect(ctx, WIDTH - PAD - 20 - pillW, midY - 13, pillW, 26, 13);
     ctx.fillStyle = bal > 0.005 ? '#DCFCE7' : bal < -0.005 ? '#FFE4E6' : '#F1F5F9';
     ctx.fill();
     ctx.fillStyle = bal > 0.005 ? '#15803D' : bal < -0.005 ? '#BE123C' : '#475569';
     ctx.font = `800 12px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
-    ctx.fillText(balLabel, WIDTH - PAD - 20 - pillW / 2, rowY + 22);
+    ctx.fillText(balLabel, WIDTH - PAD - 20 - pillW / 2, midY);
 
-    rowY += 44;
+    rowY += rowHeight;
   });
 
   curY += memTableH + 28;
