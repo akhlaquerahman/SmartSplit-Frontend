@@ -65,7 +65,13 @@ const GroupDetails = () => {
     paidBy: '',
     receipt: '',
     paymentMethod: 'UPI',
-    date: ''
+    date: '',
+    time: ''
+  });
+  const [editOriginalDateInfo, setEditOriginalDateInfo] = useState({
+    date: '',
+    time: '',
+    iso: ''
   });
   const [editSelectedParticipants, setEditSelectedParticipants] = useState([]);
   const [editCustomShares, setEditCustomShares] = useState({});
@@ -324,7 +330,15 @@ const GroupDetails = () => {
   ), [memberSummaries, currentUser]);
 
   const totalExpense = activeGroup?.summary?.totalExpense ?? 0;
-  const sortedExpenses = useMemo(() => [...expenses].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [expenses]);
+  const sortedExpenses = useMemo(
+    () =>
+      [...expenses].sort(
+        (a, b) =>
+          new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt) ||
+          new Date(b.createdAt) - new Date(a.createdAt)
+      ),
+    [expenses]
+  );
   const sortedSettlements = useMemo(() => [...settlements].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [settlements]);
   const pendingRequests = sortedSettlements.filter((settlement) => settlement.status === 'pending');
   const paidMostName = activeGroup?.summary?.paidMost
@@ -583,8 +597,31 @@ const GroupDetails = () => {
     return isCreator || isGroupAdmin || isSystemAdmin;
   };
 
+  const formatLocalDateInput = (value) => {
+    const d = value ? new Date(value) : new Date();
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  const formatLocalTimeInput = (value) => {
+    const d = value ? new Date(value) : new Date();
+    if (Number.isNaN(d.getTime())) return '00:00';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   const handleShowEditExpenseModal = (expense) => {
+    const sourceDate = expense.date || expense.createdAt || new Date().toISOString();
+    const localDate = formatLocalDateInput(sourceDate);
+    const localTime = formatLocalTimeInput(sourceDate);
+
     setEditingExpenseId(expense._id);
+    setEditOriginalDateInfo({
+      date: localDate,
+      time: localTime,
+      iso: new Date(sourceDate).toISOString()
+    });
     setEditExpenseForm({
       description: expense.description,
       amount: expense.amount.toString(),
@@ -593,7 +630,8 @@ const GroupDetails = () => {
       paidBy: expense.paidBy?._id || expense.paidBy,
       receipt: expense.receipt || '',
       paymentMethod: expense.paymentMethod || 'UPI',
-      date: expense.date ? new Date(expense.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+      date: localDate,
+      time: localTime
     });
     
     const participantIds = expense.participants.map(p => p._id || p);
@@ -687,8 +725,33 @@ const GroupDetails = () => {
       return;
     }
 
+    if (!editExpenseForm.date) {
+      setEditExpenseError('Please select a valid expense date.');
+      setIsSubmittingEditExpense(false);
+      return;
+    }
+
+    let resolvedIsoDate = editOriginalDateInfo.iso;
+    if (
+      editExpenseForm.date !== editOriginalDateInfo.date ||
+      editExpenseForm.time !== editOriginalDateInfo.time ||
+      !resolvedIsoDate
+    ) {
+      const combinedDateTime = new Date(
+        `${editExpenseForm.date}T${editExpenseForm.time || '00:00'}:00`
+      );
+      if (Number.isNaN(combinedDateTime.getTime())) {
+        setEditExpenseError('Please enter a valid expense date and time.');
+        setIsSubmittingEditExpense(false);
+        return;
+      }
+      resolvedIsoDate = combinedDateTime.toISOString();
+    }
+
+    const { time: _omitTime, ...restEditForm } = editExpenseForm;
     const success = await updateExpense(editingExpenseId, {
-      ...editExpenseForm,
+      ...restEditForm,
+      date: resolvedIsoDate,
       amount,
       groupId: id,
       participants: editSelectedParticipants,
@@ -1887,6 +1950,16 @@ const GroupDetails = () => {
                     </select>
                   </div>
                   <div>
+                    <label className="block text-sm font-medium mb-1">Category</label>
+                    <input
+                      type="text"
+                      value={editExpenseForm.category}
+                      onChange={(e) => setEditExpenseForm({ ...editExpenseForm, category: e.target.value })}
+                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
+                      placeholder="Category (e.g. Food, Travel)"
+                    />
+                  </div>
+                  <div>
                     <label className="block text-sm font-medium mb-1">Expense Date</label>
                     <input
                       type="date"
@@ -1897,13 +1970,24 @@ const GroupDetails = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">Category</label>
+                    <label className="block text-sm font-medium mb-1 flex items-center justify-between gap-2">
+                      <span>Expense Time</span>
+                      {editExpenseForm.date && editExpenseForm.time && (
+                        <span className="text-[11px] font-semibold text-primary-600 dark:text-primary-400">
+                          {new Date(`${editExpenseForm.date}T${editExpenseForm.time}:00`).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true
+                          })}
+                        </span>
+                      )}
+                    </label>
                     <input
-                      type="text"
-                      value={editExpenseForm.category}
-                      onChange={(e) => setEditExpenseForm({ ...editExpenseForm, category: e.target.value })}
-                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                      placeholder="Category (e.g. Food, Travel)"
+                      type="time"
+                      value={editExpenseForm.time}
+                      onChange={(e) => setEditExpenseForm({ ...editExpenseForm, time: e.target.value })}
+                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500 font-bold"
+                      required
                     />
                   </div>
                 </div>

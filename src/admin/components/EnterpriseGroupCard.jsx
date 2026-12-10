@@ -11,7 +11,7 @@ const StatusBadge = ({ health }) => {
   return <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-500/20 uppercase tracking-wider">Healthy</span>;
 };
 
-const EnterpriseGroupCard = ({ group, onClick, onDelete }) => {
+const EnterpriseGroupCard = ({ group, onClick, onDelete, onToggleArchive }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -70,18 +70,18 @@ const EnterpriseGroupCard = ({ group, onClick, onDelete }) => {
                     transition={{ duration: 0.1 }}
                     className="absolute right-0 top-8 w-48 bg-white dark:bg-[#1a1a1a] rounded-xl shadow-xl border border-slate-200 dark:border-slate-700/60 z-40 overflow-hidden py-1"
                   >
-                    <button onClick={(e) => { e.stopPropagation(); /* logic */ }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors text-left">
+                    <button onClick={(e) => { e.stopPropagation(); onClick(group); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors text-left">
                       <ExternalLink size={14} /> Open Workspace
                     </button>
                     <button onClick={(e) => { e.stopPropagation(); onClick(group); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors text-left">
-                      <Settings size={14} /> View Details
+                      <Settings size={14} /> Manage Group
                     </button>
-                    <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/reports?groupId=${group._id}`); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10 transition-colors text-left">
+                    <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/groups/${group._id}`); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10 transition-colors text-left">
                       <FileText size={14} /> View Report
                     </button>
                     <div className="h-px bg-slate-100 dark:bg-slate-800 my-1" />
-                    <button onClick={(e) => { e.stopPropagation(); /* logic */ }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-500 dark:hover:bg-amber-500/10 transition-colors text-left">
-                      <Archive size={14} /> Archive Group
+                    <button onClick={(e) => { e.stopPropagation(); onToggleArchive && onToggleArchive(group); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:text-amber-500 dark:hover:bg-amber-500/10 transition-colors text-left">
+                      <Archive size={14} /> {group.isArchived ? 'Restore Group' : 'Archive Group'}
                     </button>
                     <button onClick={(e) => { e.stopPropagation(); onDelete(group._id); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-500 dark:hover:bg-rose-500/10 transition-colors text-left">
                       <Trash2 size={14} /> Delete Group

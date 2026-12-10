@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../../utils/api';
 import GroupsHeader from '../components/GroupsHeader';
 import GroupsKPIs from '../components/GroupsKPIs';
@@ -10,6 +11,7 @@ import BulkImportModal from '../components/BulkImportModal';
 import { RefreshCw, FolderSearch } from 'lucide-react';
 
 const Groups = () => {
+  const navigate = useNavigate();
   const [groups, setGroups] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -77,8 +79,21 @@ const Groups = () => {
   };
 
   const handleRowClick = (group) => {
-    setDrawerGroup(group);
-    setIsDrawerOpen(true);
+    if (!group?._id) return;
+    navigate(`/admin/groups/${group._id}`);
+  };
+
+  const handleToggleArchive = async (group) => {
+    if (!group?._id) return;
+    try {
+      await api.put(`/admin/groups/${group._id}`, { isArchived: !group.isArchived });
+      setGroups((prev) =>
+        prev.map((g) => (g._id === group._id ? { ...g, isArchived: !group.isArchived } : g))
+      );
+    } catch (err) {
+      console.error('Error archiving group:', err);
+      alert(err.response?.data?.message || 'Failed to update workspace status.');
+    }
   };
 
   const handleDeleteGroup = async (groupId) => {
@@ -183,6 +198,7 @@ const Groups = () => {
                   group={group} 
                   onClick={handleRowClick}
                   onDelete={handleDeleteGroup}
+                  onToggleArchive={handleToggleArchive}
                 />
               ))}
             </div>

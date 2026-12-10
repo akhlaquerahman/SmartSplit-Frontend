@@ -397,8 +397,10 @@ const EnterpriseGroupReport = React.forwardRef(({
         return true;
       })
       .sort((a, b) => {
-        if (sortOrder === 'newest') return new Date(b.createdAt) - new Date(a.createdAt);
-        if (sortOrder === 'oldest') return new Date(a.createdAt) - new Date(b.createdAt);
+        const aTime = new Date(a.date || a.createdAt).getTime();
+        const bTime = new Date(b.date || b.createdAt).getTime();
+        if (sortOrder === 'newest') return bTime - aTime || new Date(b.createdAt) - new Date(a.createdAt);
+        if (sortOrder === 'oldest') return aTime - bTime || new Date(a.createdAt) - new Date(b.createdAt);
         if (sortOrder === 'highest') return (b.amount || 0) - (a.amount || 0);
         if (sortOrder === 'lowest') return (a.amount || 0) - (b.amount || 0);
         return 0;
@@ -1248,7 +1250,7 @@ const EnterpriseGroupReport = React.forwardRef(({
                         </div>
 
                         <span className="text-[6px] sm:text-[9px] text-slate-400 shrink-0 hidden xs:inline-block">
-                          {new Date(expense.createdAt).toLocaleDateString()}
+                          {new Date(expense.date || expense.createdAt).toLocaleDateString()}
                         </span>
                       </div>
 
@@ -1489,9 +1491,16 @@ const EnterpriseGroupReport = React.forwardRef(({
                         </p>
                       </div>
                       <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Date of Expense</span>
+                        <span className="text-slate-400 font-bold uppercase text-[10px]">Expense Date &amp; Time</span>
                         <p className="font-bold text-slate-900 dark:text-white mt-0.5">
-                          {new Date(selectedExpense.date || selectedExpense.createdAt).toLocaleDateString()}
+                          {new Date(selectedExpense.date || selectedExpense.createdAt).toLocaleString([], {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true
+                          })}
                         </p>
                       </div>
                       <div>
