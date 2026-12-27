@@ -185,10 +185,10 @@ const AddExpenseWizard = () => {
 
   if (success) {
     return (
-      <div className="bg-green-50 p-4 rounded-xl border border-green-100 flex flex-col items-center justify-center space-y-2 shadow-sm text-center">
-        <CheckCircle2 className="w-10 h-10 text-green-500" />
-        <h3 className="text-green-800 font-medium text-sm">Expense Added</h3>
-        <p className="text-green-600 text-xs">Your expense has been successfully split.</p>
+      <div className="bg-green-50 dark:bg-green-500/10 p-4 rounded-xl border border-green-100 dark:border-green-500/20 flex flex-col items-center justify-center space-y-2 shadow-sm text-center">
+        <CheckCircle2 className="w-10 h-10 text-green-500 dark:text-green-400" />
+        <h3 className="text-green-800 dark:text-green-300 font-medium text-sm">Expense Added</h3>
+        <p className="text-green-600 dark:text-green-400/90 text-xs">Your expense has been successfully split.</p>
       </div>
     );
   }
@@ -198,24 +198,24 @@ const AddExpenseWizard = () => {
     : '0.00';
 
   return (
-    <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm w-full max-w-sm mx-auto">
-      <div className="flex items-center gap-2 mb-3 border-b border-gray-50 pb-2">
-        <div className="p-1.5 bg-orange-50 rounded-md text-orange-600">
+    <div className="bg-white dark:bg-[#16181d] p-4 rounded-xl border border-gray-100 dark:border-white/10 shadow-sm w-full max-w-sm mx-auto">
+      <div className="flex items-center gap-2 mb-3 border-b border-gray-50 dark:border-white/10 pb-2">
+        <div className="p-1.5 bg-orange-50 dark:bg-orange-500/15 rounded-md text-orange-600 dark:text-orange-400">
           <Receipt className="w-4 h-4" />
         </div>
-        <h3 className="font-medium text-sm text-gray-800">Add Expense</h3>
+        <h3 className="font-medium text-sm text-gray-800 dark:text-white">Add Expense</h3>
       </div>
       
       <form onSubmit={handleSubmit} className="space-y-3">
         {/* Row 1: Group & Amount */}
         <div className="flex gap-2">
           <div className="flex-[2]">
-            <label className="block text-[10px] font-medium text-gray-500 mb-0.5 uppercase tracking-wide">Group</label>
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-0.5 uppercase tracking-wide">Group</label>
             <select
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
               disabled={fetchingGroups}
-              className="w-full text-xs p-1.5 border border-gray-200 rounded focus:ring-1 focus:ring-orange-200 focus:border-orange-500 outline-none"
+              className="w-full text-xs p-1.5 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-500/30 focus:border-orange-500 outline-none"
             >
               {fetchingGroups ? <option>Loading...</option> : groups.map(g => (
                 <option key={g._id} value={g._id}>{g.name}</option>
@@ -223,15 +223,15 @@ const AddExpenseWizard = () => {
             </select>
           </div>
           <div className="flex-1">
-            <label className="block text-[10px] font-medium text-gray-500 mb-0.5 uppercase tracking-wide">Amount</label>
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-0.5 uppercase tracking-wide">Amount</label>
             <div className="relative">
-              <IndianRupee className="w-3 h-3 absolute left-1.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <IndianRupee className="w-3 h-3 absolute left-1.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
               <input
                 type="number"
                 required min="1" step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-full text-xs p-1.5 pl-5 border border-gray-200 rounded focus:ring-1 focus:ring-orange-200 focus:border-orange-500 outline-none font-mono"
+                className="w-full text-xs p-1.5 pl-5 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 border border-gray-200 dark:border-slate-700 rounded focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-500/30 focus:border-orange-500 outline-none font-mono"
                 placeholder="0"
               />
             </div>
@@ -241,21 +241,21 @@ const AddExpenseWizard = () => {
         {/* Row 2: Description & Category */}
         <div className="flex gap-2">
           <div className="flex-[2]">
-            <label className="block text-[10px] font-medium text-gray-500 mb-0.5 uppercase tracking-wide">Description</label>
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-0.5 uppercase tracking-wide">Description</label>
             <input
               type="text" required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full text-xs p-1.5 border border-gray-200 rounded focus:ring-1 focus:ring-orange-200 focus:border-orange-500 outline-none"
+              className="w-full text-xs p-1.5 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 border border-gray-200 dark:border-slate-700 rounded focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-500/30 focus:border-orange-500 outline-none"
               placeholder="e.g. Dinner"
             />
           </div>
           <div className="flex-1">
-            <label className="block text-[10px] font-medium text-gray-500 mb-0.5 uppercase tracking-wide">Category</label>
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-0.5 uppercase tracking-wide">Category</label>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full text-xs p-1.5 border border-gray-200 rounded focus:ring-1 focus:ring-orange-200 focus:border-orange-500 outline-none"
+              className="w-full text-xs p-1.5 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-500/30 focus:border-orange-500 outline-none"
             >
               {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -265,12 +265,12 @@ const AddExpenseWizard = () => {
         {/* Row 3: Paid By & Method */}
         <div className="flex gap-2">
           <div className="flex-[2]">
-            <label className="block text-[10px] font-medium text-gray-500 mb-0.5 uppercase tracking-wide">Paid By</label>
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-0.5 uppercase tracking-wide">Paid By</label>
             <select
               value={paidBy}
               onChange={(e) => setPaidBy(e.target.value)}
               disabled={fetchingMembers}
-              className="w-full text-xs p-1.5 border border-gray-200 rounded focus:ring-1 focus:ring-orange-200 focus:border-orange-500 outline-none"
+              className="w-full text-xs p-1.5 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-500/30 focus:border-orange-500 outline-none"
             >
               {fetchingMembers ? <option>Loading...</option> : groupMembers.map(m => (
                 <option key={m.user._id} value={m.user._id}>{m.user.name}</option>
@@ -278,11 +278,11 @@ const AddExpenseWizard = () => {
             </select>
           </div>
           <div className="flex-1">
-            <label className="block text-[10px] font-medium text-gray-500 mb-0.5 uppercase tracking-wide">Method</label>
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-0.5 uppercase tracking-wide">Method</label>
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
-              className="w-full text-xs p-1.5 border border-gray-200 rounded focus:ring-1 focus:ring-orange-200 focus:border-orange-500 outline-none"
+              className="w-full text-xs p-1.5 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 border border-gray-200 dark:border-slate-700 rounded focus:ring-1 focus:ring-orange-200 dark:focus:ring-orange-500/30 focus:border-orange-500 outline-none"
             >
               {PAYMENT_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
             </select>
@@ -290,21 +290,21 @@ const AddExpenseWizard = () => {
         </div>
 
         {/* Split Section */}
-        <div className="border-t border-gray-50 pt-2">
+        <div className="border-t border-gray-50 dark:border-white/10 pt-2">
           <div className="flex justify-between items-center mb-2">
-            <label className="block text-[10px] font-medium text-gray-500 uppercase tracking-wide">Split With</label>
-            <div className="flex bg-gray-100 rounded p-0.5">
+            <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wide">Split With</label>
+            <div className="flex bg-gray-100 dark:bg-white/5 rounded p-0.5">
               <button
                 type="button"
                 onClick={() => setSplitType('equal')}
-                className={`text-[10px] px-2 py-0.5 rounded transition-all ${splitType === 'equal' ? 'bg-white shadow-sm font-medium text-gray-800' : 'text-gray-500'}`}
+                className={`text-[10px] px-2 py-0.5 rounded transition-all ${splitType === 'equal' ? 'bg-white dark:bg-[#23262e] shadow-sm font-medium text-gray-800 dark:text-white' : 'text-gray-500 dark:text-slate-400'}`}
               >
                 Equal
               </button>
               <button
                 type="button"
                 onClick={() => setSplitType('exact')}
-                className={`text-[10px] px-2 py-0.5 rounded transition-all ${splitType === 'exact' ? 'bg-white shadow-sm font-medium text-gray-800' : 'text-gray-500'}`}
+                className={`text-[10px] px-2 py-0.5 rounded transition-all ${splitType === 'exact' ? 'bg-white dark:bg-[#23262e] shadow-sm font-medium text-gray-800 dark:text-white' : 'text-gray-500 dark:text-slate-400'}`}
               >
                 Exact
               </button>
@@ -312,25 +312,25 @@ const AddExpenseWizard = () => {
           </div>
 
           {fetchingMembers ? (
-            <div className="text-xs text-gray-400 py-2">Loading members...</div>
+            <div className="text-xs text-gray-400 dark:text-slate-500 py-2">Loading members...</div>
           ) : (
             <div className="space-y-1.5 max-h-32 overflow-y-auto thin-scrollbar pr-1">
               {groupMembers.map(m => {
                 const isSelected = selectedParticipants.includes(m.user._id);
                 return (
-                  <div key={m.user._id} className="flex items-center justify-between text-xs bg-gray-50/50 p-1 rounded hover:bg-gray-50">
+                  <div key={m.user._id} className="flex items-center justify-between text-xs bg-gray-50/50 dark:bg-white/5 p-1 rounded hover:bg-gray-50 dark:hover:bg-white/10">
                     <label className="flex items-center gap-2 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => toggleParticipant(m.user._id)}
-                        className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 w-3 h-3"
+                        className="rounded border-gray-300 dark:border-slate-600 text-orange-600 focus:ring-orange-500 w-3 h-3"
                       />
-                      <span className="text-gray-700 truncate max-w-[120px]">{m.user.name}</span>
+                      <span className="text-gray-700 dark:text-slate-200 truncate max-w-[120px]">{m.user.name}</span>
                     </label>
                     
                     {isSelected && splitType === 'equal' && (
-                      <span className="text-gray-500 font-mono text-[10px]">₹{splitPerPerson}</span>
+                      <span className="text-gray-500 dark:text-slate-400 font-mono text-[10px]">₹{splitPerPerson}</span>
                     )}
                     
                     {isSelected && splitType === 'exact' && (
@@ -340,7 +340,7 @@ const AddExpenseWizard = () => {
                           min="0" step="0.01"
                           value={customSplits[m.user._id] || ''}
                           onChange={(e) => handleCustomSplitChange(m.user._id, e.target.value)}
-                          className="w-full text-[10px] p-1 border border-gray-200 rounded focus:border-orange-500 outline-none font-mono text-right"
+                          className="w-full text-[10px] p-1 bg-white dark:bg-[#111111] text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 border border-gray-200 dark:border-slate-700 rounded focus:border-orange-500 outline-none font-mono text-right"
                           placeholder="0.00"
                         />
                       </div>
@@ -353,11 +353,11 @@ const AddExpenseWizard = () => {
         </div>
 
         {/* Upload Payment Proof */}
-        <div className="border-t border-gray-50 pt-2">
-          <label className="block text-[10px] font-medium text-gray-500 mb-1 uppercase tracking-wide">
+        <div className="border-t border-gray-50 dark:border-white/10 pt-2">
+          <label className="block text-[10px] font-medium text-gray-500 dark:text-slate-400 mb-1 uppercase tracking-wide">
             Payment Proof
           </label>
-          <div className="border border-dashed border-gray-200 hover:border-orange-400 rounded-lg p-2.5 text-center relative overflow-hidden group transition-colors bg-gray-50/40">
+          <div className="border border-dashed border-gray-200 dark:border-slate-700 hover:border-orange-400 dark:hover:border-orange-500/70 rounded-lg p-2.5 text-center relative overflow-hidden group transition-colors bg-gray-50/40 dark:bg-white/5">
             <input
               type="file"
               accept="image/*"
@@ -370,11 +370,11 @@ const AddExpenseWizard = () => {
                   <img
                     src={receipt}
                     alt="Receipt preview"
-                    className="w-9 h-9 rounded-md object-cover border border-gray-200 shrink-0"
+                    className="w-9 h-9 rounded-md object-cover border border-gray-200 dark:border-slate-700 shrink-0"
                   />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-orange-600 truncate">Proof attached</p>
-                    <p className="text-[10px] text-gray-400">Click to change</p>
+                    <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 truncate">Proof attached</p>
+                    <p className="text-[10px] text-gray-400 dark:text-slate-500">Click to change</p>
                   </div>
                 </div>
                 <button
@@ -385,26 +385,26 @@ const AddExpenseWizard = () => {
                     setReceipt('');
                   }}
                   title="Remove proof"
-                  className="relative z-20 p-1 rounded-md text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors shrink-0"
+                  className="relative z-20 p-1 rounded-md text-gray-400 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             ) : (
               <div className="flex items-center justify-center gap-2 pointer-events-none py-0.5">
-                <div className="w-7 h-7 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-full bg-orange-50 dark:bg-orange-500/15 text-orange-500 dark:text-orange-400 flex items-center justify-center shrink-0">
                   <UploadCloud className="w-3.5 h-3.5" />
                 </div>
                 <div className="text-left">
-                  <p className="text-[11px] font-semibold text-gray-700 leading-tight">Upload payment proof</p>
-                  <p className="text-[10px] text-gray-400 leading-tight">Optional (Image max 5MB)</p>
+                  <p className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 leading-tight">Upload payment proof</p>
+                  <p className="text-[10px] text-gray-400 dark:text-slate-500 leading-tight">Optional (Image max 5MB)</p>
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        {error && <p className="text-red-500 text-[10px] bg-red-50 p-1.5 rounded">{error}</p>}
+        {error && <p className="text-red-500 dark:text-red-400 text-[10px] bg-red-50 dark:bg-red-500/10 border border-transparent dark:border-red-500/20 p-1.5 rounded">{error}</p>}
 
         <button
           type="submit"

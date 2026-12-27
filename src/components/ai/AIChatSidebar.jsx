@@ -70,41 +70,41 @@ const AIChatSidebar = () => {
       {/* Backdrop */}
       {isSidebarOpen && (
         <div 
-          className="absolute inset-0 bg-black/20 z-10" 
+          className="absolute inset-0 bg-black/20 dark:bg-black/60 z-10" 
           onClick={useAIChatStore.getState().toggleSidebar}
         />
       )}
       <div 
-        className={`absolute top-0 left-0 w-64 h-full bg-white border-r border-gray-200 z-20 flex flex-col shadow-xl transform transition-transform duration-300 ${
+        className={`absolute top-0 left-0 w-64 h-full bg-white dark:bg-[#111111] border-r border-gray-200 dark:border-white/10 z-20 flex flex-col shadow-xl transform transition-transform duration-300 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
 
-      <div className="p-4 border-b border-gray-200">
+      <div className="p-4 border-b border-gray-200 dark:border-white/10">
         <button 
           onClick={handleNewChat}
-          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-blue-50 text-blue-700 rounded-lg font-medium hover:bg-blue-100 transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 rounded-lg font-medium hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
         >
           <Plus className="w-4 h-4" /> New Chat
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-2">
-        <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 px-2 mt-2">Recent</div>
+      <div className="flex-1 overflow-y-auto thin-scrollbar p-2">
+        <div className="text-xs font-semibold text-gray-400 dark:text-slate-500 uppercase tracking-wider mb-2 px-2 mt-2">Recent</div>
         
         {isLoading ? (
-          <div className="text-center text-gray-400 text-sm mt-4">Loading...</div>
+          <div className="text-center text-gray-400 dark:text-slate-500 text-sm mt-4">Loading...</div>
         ) : conversations?.length === 0 ? (
-          <div className="text-center text-gray-400 text-sm mt-4">No conversations yet.</div>
+          <div className="text-center text-gray-400 dark:text-slate-500 text-sm mt-4">No conversations yet.</div>
         ) : (
           conversations?.map((conv) => (
             <div 
               key={conv._id}
-              className={`group relative flex items-center gap-3 px-3 py-2 text-sm rounded-lg text-left cursor-pointer transition-colors ${activeConversationId === conv._id ? 'bg-gray-100 text-gray-900' : 'text-gray-700 hover:bg-gray-50'}`}
+              className={`group relative flex items-center gap-3 px-3 py-2 text-sm rounded-lg text-left cursor-pointer transition-colors ${activeConversationId === conv._id ? 'bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white' : 'text-gray-700 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-white/5'}`}
               onClick={() => handleSelectChat(conv._id)}
               onMouseEnter={() => setHoverId(conv._id)}
               onMouseLeave={() => setHoverId(null)}
             >
-              <MessageSquare className="w-4 h-4 text-gray-400 shrink-0" />
+              <MessageSquare className="w-4 h-4 text-gray-400 dark:text-slate-500 shrink-0" />
               
               {editingId === conv._id ? (
                 <div className="flex-1 flex items-center gap-1">
@@ -112,7 +112,7 @@ const AIChatSidebar = () => {
                     type="text"
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="flex-1 w-full bg-white border border-blue-500 rounded px-1 py-0.5 outline-none text-xs"
+                    className="flex-1 w-full bg-white dark:bg-[#1a1a1a] text-gray-900 dark:text-slate-100 border border-blue-500 rounded px-1 py-0.5 outline-none text-xs"
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleSaveEdit(e, conv._id);
@@ -120,25 +120,25 @@ const AIChatSidebar = () => {
                     }}
                     autoFocus
                   />
-                  <button onClick={(e) => handleSaveEdit(e, conv._id)} className="text-green-600 hover:bg-green-50 p-1 rounded"><Check size={14} /></button>
-                  <button onClick={handleCancelEdit} className="text-red-600 hover:bg-red-50 p-1 rounded"><X size={14} /></button>
+                  <button onClick={(e) => handleSaveEdit(e, conv._id)} className="text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 p-1 rounded"><Check size={14} /></button>
+                  <button onClick={handleCancelEdit} className="text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 p-1 rounded"><X size={14} /></button>
                 </div>
               ) : (
                 <>
                   <span className="truncate flex-1">{conv.title}</span>
                   
                   {hoverId === conv._id && (
-                    <div className="flex items-center gap-1 shrink-0 bg-gradient-to-l from-gray-50 pl-2">
+                    <div className="flex items-center gap-1 shrink-0 bg-gradient-to-l from-gray-50 dark:from-[#1b1e24] pl-2">
                       <button 
                         onClick={(e) => handleEditClick(e, conv)}
-                        className="p-1 text-gray-400 hover:text-blue-600 hover:bg-white rounded transition-colors"
+                        className="p-1 text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-white/10 rounded transition-colors"
                         title="Edit title"
                       >
                         <Pencil size={14} />
                       </button>
                       <button 
                         onClick={(e) => handleDelete(e, conv._id)}
-                        className="p-1 text-gray-400 hover:text-red-600 hover:bg-white rounded transition-colors"
+                        className="p-1 text-gray-400 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-white dark:hover:bg-white/10 rounded transition-colors"
                         title="Delete chat"
                       >
                         <Trash2 size={14} />

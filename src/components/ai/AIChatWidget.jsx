@@ -85,10 +85,10 @@ const AIChatWidget = () => {
 
       {/* Chat Window Container */}
       {isOpen && (
-        <div className={`fixed inset-0 z-[100] bg-white overflow-hidden flex flex-col transform transition-all duration-300 ${
+        <div className={`fixed inset-0 z-[100] bg-white dark:bg-[#0a0a0a] overflow-hidden flex flex-col transform transition-all duration-300 ${
           isFullScreen 
             ? 'w-full h-full' 
-            : 'sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[380px] lg:w-[420px] sm:h-[calc(100vh-48px)] sm:max-h-[850px] sm:rounded-2xl shadow-2xl sm:border sm:border-gray-200 origin-bottom-right'
+            : 'sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[380px] lg:w-[420px] sm:h-[calc(100vh-48px)] sm:max-h-[850px] sm:rounded-2xl shadow-2xl sm:border sm:border-gray-200 dark:sm:border-white/10 origin-bottom-right'
         }`}>
           <AIChatWindow />
         </div>

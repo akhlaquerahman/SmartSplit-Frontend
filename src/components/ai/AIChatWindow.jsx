@@ -12,7 +12,7 @@ const AIChatWindow = () => {
   const { isSidebarOpen, messages } = useAIChatStore();
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 relative">
+    <div className="flex flex-col h-full bg-gray-50 dark:bg-[#0a0a0a] relative transition-colors duration-300">
       <AIChatHeader />
       
       <div className="flex-1 flex overflow-hidden relative">
@@ -20,14 +20,14 @@ const AIChatWindow = () => {
         
         <main className="flex-1 min-w-0 flex flex-col h-full">
 
-          <div className="flex-1 overflow-y-auto p-4 w-full relative">
+          <div className="flex-1 overflow-y-auto thin-scrollbar p-4 w-full relative">
             {messages.length === 0 ? (
               <WelcomeScreen />
             ) : (
               <MessageList />
             )}
           </div>
-          <div className="p-4 bg-white border-t border-gray-200 w-full">
+          <div className="p-4 bg-white dark:bg-[#111111] border-t border-gray-200 dark:border-white/10 w-full transition-colors duration-300">
             <ChatInputArea />
           </div>
         </main>

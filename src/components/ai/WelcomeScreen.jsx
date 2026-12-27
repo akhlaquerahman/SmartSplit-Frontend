@@ -18,8 +18,8 @@ const WelcomeScreen = () => {
         <span className="font-black text-2xl tracking-tight" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.2)' }}>AI</span>
       </div>
       <div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Hello! 👋</h2>
-        <p className="text-gray-500">I'm SmartSplit AI. I can help you with groups, expenses, and settlements.</p>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Hello! 👋</h2>
+        <p className="text-gray-500 dark:text-slate-400">I'm SmartSplit AI. I can help you with groups, expenses, and settlements.</p>
       </div>
       <div className="grid grid-cols-2 gap-3 w-full max-w-md mt-4">
         {suggestions.map((s, i) => {
@@ -28,9 +28,9 @@ const WelcomeScreen = () => {
             <button 
               key={i}
               onClick={() => sendMessage(s.text)}
-              className="flex items-center gap-2 p-3 bg-white border border-gray-200 rounded-xl hover:border-blue-400 hover:shadow-sm transition-all text-sm text-gray-700 text-left"
+              className="flex items-center gap-2 p-3 bg-white dark:bg-[#16181d] border border-gray-200 dark:border-white/10 rounded-xl hover:border-blue-400 dark:hover:border-blue-500/60 hover:bg-gray-50 dark:hover:bg-[#1c1f26] hover:shadow-sm transition-all text-sm text-gray-700 dark:text-slate-200 text-left"
             >
-              <Icon className="w-4 h-4 text-blue-500 flex-shrink-0" />
+              <Icon className="w-4 h-4 text-blue-500 dark:text-blue-400 flex-shrink-0" />
               <span className="truncate">{s.text}</span>
             </button>
           )

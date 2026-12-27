@@ -81,7 +81,7 @@ const MarkdownRenderer = ({ content }) => {
 
             return (
               <code
-                className="bg-gray-100 text-pink-600 font-mono text-[13px] px-1.5 py-0.5 rounded border border-gray-200 font-medium"
+                className="bg-gray-100 dark:bg-slate-800 text-pink-600 dark:text-pink-400 font-mono text-[13px] px-1.5 py-0.5 rounded border border-gray-200 dark:border-slate-700 font-medium"
                 {...props}
               >
                 {children}

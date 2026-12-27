@@ -61,7 +61,7 @@ const ChatInputArea = () => {
             key={idx}
             type="button"
             onClick={() => sendMessage(action.query)}
-            className="flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-white border border-gray-200 px-3 py-1.5 rounded-full text-xs font-medium text-gray-600 hover:border-blue-300 hover:text-blue-700 hover:bg-blue-50 transition-all shadow-sm"
+            className="flex items-center gap-1.5 whitespace-nowrap shrink-0 bg-white dark:bg-[#16181d] border border-gray-200 dark:border-white/10 px-3 py-1.5 rounded-full text-xs font-medium text-gray-600 dark:text-slate-300 hover:border-blue-300 dark:hover:border-blue-500/50 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-all shadow-sm"
           >
             {action.icon}
             {action.label}
@@ -69,8 +69,8 @@ const ChatInputArea = () => {
         ))}
       </div>
 
-      <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-gray-50 rounded-2xl p-2 border border-gray-200 shadow-inner focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
-        <button type="button" className="p-2 text-gray-400 hover:text-blue-600 rounded-full hover:bg-blue-50 transition-colors">
+      <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-gray-50 dark:bg-[#16181d] rounded-2xl p-2 border border-gray-200 dark:border-white/10 shadow-inner focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500 transition-all">
+        <button type="button" className="p-2 text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-full hover:bg-blue-50 dark:hover:bg-white/10 transition-colors">
           <Paperclip className="w-5 h-5" />
         </button>
         
@@ -80,7 +80,7 @@ const ChatInputArea = () => {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Ask SmartSplit AI..."
-          className="flex-1 max-h-[120px] bg-transparent border-none outline-none focus:outline-none focus:ring-0 focus:border-none resize-none py-2.5 px-2 text-[15px] placeholder-gray-400"
+          className="flex-1 max-h-[120px] bg-transparent border-none outline-none focus:outline-none focus:ring-0 focus:border-none resize-none py-2.5 px-2 text-[15px] text-gray-900 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500"
           rows="1"
         />
         
@@ -93,7 +93,7 @@ const ChatInputArea = () => {
             <Send className="w-5 h-5" />
           </button>
         ) : (
-          <button type="button" className="p-2 text-gray-400 hover:text-blue-600 rounded-full hover:bg-blue-50 transition-colors">
+          <button type="button" className="p-2 text-gray-400 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-full hover:bg-blue-50 dark:hover:bg-white/10 transition-colors">
             <Mic className="w-5 h-5" />
           </button>
         )}

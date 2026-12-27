@@ -26,7 +26,7 @@ const ActionWizards = ({ actionTrigger }) => {
     case 'ACTION_WHAT_CAN_YOU_DO':
       return <FeatureCatalog />;
     default:
-      return <div className="p-4 bg-red-50 text-red-600 rounded-lg text-sm">Unknown Action: {actionTrigger}</div>;
+      return <div className="p-4 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-transparent dark:border-red-500/20 rounded-lg text-sm">Unknown Action: {actionTrigger}</div>;
   }
 };
 

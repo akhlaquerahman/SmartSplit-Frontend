@@ -39,41 +39,41 @@ const NetBalanceCard = () => {
   }, [groups, history, user]);
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden w-full max-w-sm mx-auto">
-      <div className="flex justify-between items-center p-3 border-b border-gray-50">
-        <div className="flex items-center gap-2 text-purple-700">
+    <div className="bg-white dark:bg-[#16181d] rounded-xl border border-gray-100 dark:border-white/10 shadow-sm overflow-hidden w-full max-w-sm mx-auto">
+      <div className="flex justify-between items-center p-3 border-b border-gray-50 dark:border-white/10">
+        <div className="flex items-center gap-2 text-purple-700 dark:text-purple-400">
           <Wallet className="w-4 h-4" />
           <h3 className="font-semibold text-sm">My Net Balance</h3>
         </div>
       </div>
       
       <div className="p-3 grid grid-cols-2 gap-3">
-        <div className="bg-red-50 p-2.5 rounded-lg border border-red-100 flex flex-col justify-center">
-          <div className="flex items-center gap-1 text-red-600 text-[10px] font-medium uppercase tracking-wide mb-1">
+        <div className="bg-red-50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-100 dark:border-red-500/20 flex flex-col justify-center">
+          <div className="flex items-center gap-1 text-red-600 dark:text-red-400 text-[10px] font-medium uppercase tracking-wide mb-1">
             <ArrowDownRight className="w-3 h-3" /> You Owe
           </div>
-          <div className="text-lg font-bold text-red-700 font-mono">₹{stats.owe.toFixed(2)}</div>
+          <div className="text-lg font-bold text-red-700 dark:text-red-300 font-mono">₹{stats.owe.toFixed(2)}</div>
         </div>
         
-        <div className="bg-green-50 p-2.5 rounded-lg border border-green-100 flex flex-col justify-center">
-          <div className="flex items-center gap-1 text-green-600 text-[10px] font-medium uppercase tracking-wide mb-1">
+        <div className="bg-green-50 dark:bg-green-500/10 p-2.5 rounded-lg border border-green-100 dark:border-green-500/20 flex flex-col justify-center">
+          <div className="flex items-center gap-1 text-green-600 dark:text-green-400 text-[10px] font-medium uppercase tracking-wide mb-1">
             <ArrowUpRight className="w-3 h-3" /> You Are Owed
           </div>
-          <div className="text-lg font-bold text-green-700 font-mono">₹{stats.owed.toFixed(2)}</div>
+          <div className="text-lg font-bold text-green-700 dark:text-green-300 font-mono">₹{stats.owed.toFixed(2)}</div>
         </div>
       </div>
 
       <div className="px-3 pb-3">
-        <div className="bg-purple-50 rounded-lg p-3 border border-purple-100 flex justify-between items-center">
+        <div className="bg-purple-50 dark:bg-purple-500/10 rounded-lg p-3 border border-purple-100 dark:border-purple-500/20 flex justify-between items-center">
           <div>
-            <div className="text-[10px] text-purple-600 font-medium uppercase tracking-wide mb-0.5">Net Total</div>
-            <div className="text-xl font-bold text-purple-800 font-mono">
+            <div className="text-[10px] text-purple-600 dark:text-purple-400 font-medium uppercase tracking-wide mb-0.5">Net Total</div>
+            <div className="text-xl font-bold text-purple-800 dark:text-purple-200 font-mono">
               {stats.netBalance >= 0 ? '+' : '-'}₹{Math.abs(stats.netBalance).toFixed(2)}
             </div>
           </div>
           <div className="text-right flex flex-col justify-center">
-            <div className="text-[10px] text-purple-600 font-medium">{stats.pendingSettlements} Pending</div>
-            <div className="text-[10px] text-purple-600 opacity-80">Across {stats.groupsIncluded} Groups</div>
+            <div className="text-[10px] text-purple-600 dark:text-purple-300 font-medium">{stats.pendingSettlements} Pending</div>
+            <div className="text-[10px] text-purple-600 dark:text-purple-400 opacity-80">Across {stats.groupsIncluded} Groups</div>
           </div>
         </div>
       </div>

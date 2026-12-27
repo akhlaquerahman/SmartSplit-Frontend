@@ -20,10 +20,10 @@ const FeatureCatalog = () => {
   ];
 
   return (
-    <div className="bg-white p-5 rounded-xl border border-gray-100 shadow-sm w-full">
-      <div className="mb-4 pb-3 border-b border-gray-50">
-        <h3 className="font-semibold text-gray-800 text-lg">What I Can Do</h3>
-        <p className="text-xs text-gray-500 mt-1">Click any action to start or type naturally in the chat.</p>
+    <div className="bg-white dark:bg-[#16181d] p-5 rounded-xl border border-gray-100 dark:border-white/10 shadow-sm w-full">
+      <div className="mb-4 pb-3 border-b border-gray-50 dark:border-white/10">
+        <h3 className="font-semibold text-gray-800 dark:text-white text-lg">What I Can Do</h3>
+        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">Click any action to start or type naturally in the chat.</p>
       </div>
       
       <div className="grid grid-cols-2 gap-3">
@@ -31,13 +31,13 @@ const FeatureCatalog = () => {
           <button 
             key={idx}
             onClick={() => handleFeatureClick(feature.query)}
-            className="flex flex-col items-start p-3 border border-gray-100 rounded-lg hover:border-gray-300 hover:bg-gray-50 transition-all text-left group"
+            className="flex flex-col items-start p-3 border border-gray-100 dark:border-white/10 rounded-lg hover:border-gray-300 dark:hover:border-white/20 hover:bg-gray-50 dark:hover:bg-white/5 transition-all text-left group"
           >
-            <div className="p-2 bg-gray-50 rounded-md group-hover:bg-white transition-colors mb-2">
+            <div className="p-2 bg-gray-50 dark:bg-white/5 rounded-md group-hover:bg-white dark:group-hover:bg-white/10 transition-colors mb-2">
               {feature.icon}
             </div>
-            <div className="font-medium text-gray-800 text-sm mb-0.5">{feature.title}</div>
-            <div className="text-xs text-gray-500 line-clamp-1">{feature.desc}</div>
+            <div className="font-medium text-gray-800 dark:text-slate-100 text-sm mb-0.5">{feature.title}</div>
+            <div className="text-xs text-gray-500 dark:text-slate-400 line-clamp-1">{feature.desc}</div>
           </button>
         ))}
       </div>
