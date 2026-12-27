@@ -23,6 +23,7 @@ import AdminGroups from '../admin/pages/Groups';
 import AdminGroupDetails from '../admin/pages/GroupDetails';
 import AdminExpenses from '../admin/pages/Expenses';
 import AdminSettlements from '../admin/pages/Settlements';
+import AdminChats from '../admin/pages/Chats';
 import AdminLogs from '../admin/pages/Logs';
 import AdminReport from '../admin/pages/AdminReport';
 import AdminWhatsAppGateway from '../admin/pages/WhatsAppGateway';
@@ -88,6 +89,7 @@ const AppRoutes = () => {
       <Route path="/admin/groups/:id" element={<AdminProtectedRoute><AdminGroupDetails /></AdminProtectedRoute>} />
       <Route path="/admin/expenses" element={<AdminProtectedRoute><AdminExpenses /></AdminProtectedRoute>} />
       <Route path="/admin/settlements" element={<AdminProtectedRoute><AdminSettlements /></AdminProtectedRoute>} />
+      <Route path="/admin/chats" element={<AdminProtectedRoute><AdminChats /></AdminProtectedRoute>} />
       <Route path="/admin/logs" element={<AdminProtectedRoute><AdminLogs /></AdminProtectedRoute>} />
       <Route path="/admin/reports" element={<AdminProtectedRoute><AdminReport /></AdminProtectedRoute>} />
       <Route path="/admin/whatsapp" element={<AdminProtectedRoute><AdminWhatsAppGateway /></AdminProtectedRoute>} />

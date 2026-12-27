@@ -13,10 +13,14 @@ export const useAIChat = () => {
     setStreaming(true);
 
     try {
-      const { data } = await api.post('/ai-chat/conversations/message', { 
-        message: text, 
-        conversationId: activeConversationId 
-      });
+      const { data } = await api.post(
+        '/ai-chat/conversations/message',
+        {
+          message: text,
+          conversationId: activeConversationId
+        },
+        { timeout: 90000 }
+      );
       
       // Update store with new conversationId if this is the first message
       if (!activeConversationId && data.conversationId) {
@@ -51,20 +55,26 @@ export const useAIChat = () => {
       }
 
       // Standard text response
-      let finalResponse = "I'm sorry, I don't understand that.";
-      if (data.assistantMessage && data.assistantMessage.content) {
-        finalResponse = data.assistantMessage.content;
-      }
+      const finalResponse =
+        data?.assistantMessage?.content ||
+        aiResult?.response ||
+        "I'm sorry, I couldn't generate a response right now. Please try again.";
       
       addMessage({ id: (Date.now() + 1).toString(), role: 'assistant', content: '' });
       
       const chunks = finalResponse.split(' ');
-      for (let i = 0; i < chunks.length; i++) {
-        await new Promise(r => setTimeout(r, 50));
-        updateLastMessage(chunks[i] + ' ');
+      for (let i = 0; i < chunks.length; i += 3) {
+        await new Promise((r) => setTimeout(r, 15));
+        const slice = chunks.slice(i, i + 3).join(' ');
+        updateLastMessage(slice + (i + 3 < chunks.length ? ' ' : ''));
       }
     } catch (err) {
       setError(err.message);
+      addMessage({
+        id: (Date.now() + 1).toString(),
+        role: 'assistant',
+        content: `⚠️ Request timed out or failed (${err.response?.data?.error || err.message}). Please try again.`
+      });
     } finally {
       setStreaming(false);
     }

@@ -40,6 +40,7 @@ import {
   ThumbsUp,
   ScrollText
 } from 'lucide-react';
+import AppInstallActions from '../../components/AppInstallActions';
 import { useTheme } from '../../context/ThemeContext';
 import useAuthStore from '../../store/useAuthStore';
 import { cn } from '../../utils/cn';
@@ -98,6 +99,7 @@ const AdminLayout = ({ children }) => {
         { path: '/admin/groups', icon: FolderOpen, label: 'Groups' },
         { path: '/admin/expenses', icon: Receipt, label: 'Expenses' },
         { path: '/admin/settlements', icon: HandCoins, label: 'Settlements' },
+        { path: '/admin/chats', icon: MessageSquare, label: 'User Chats' },
       ]
     },
     {
@@ -108,7 +110,7 @@ const AdminLayout = ({ children }) => {
         { path: '/admin/ai-studio/knowledge', icon: BookOpen, label: 'Knowledge Base' },
         { path: '/admin/ai-studio/greetings-fallback', icon: HelpCircle, label: 'FastPath & FAQs' },
       ]
-    },,
+    },
     {
       title: 'Monitoring',
       items: [
@@ -237,6 +239,8 @@ const AdminLayout = ({ children }) => {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               Live
             </div>
+
+            <AppInstallActions />
             
             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 transition-colors">
               {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}

@@ -99,6 +99,25 @@ const getPayerName = (expense, members) => {
   return 'User';
 };
 
+// Helper to safely resolve who added/created the expense
+const getAddedByName = (expense, members) => {
+  if (expense?.addedBy?.name) return expense.addedBy.name;
+  if (typeof expense?.addedBy === 'string' || expense?.addedBy?._id) {
+    const aId = (expense.addedBy?._id || expense.addedBy).toString();
+    const found = members?.find(m => (m.user?._id || m.user || '').toString() === aId);
+    if (found?.user?.name) return found.user.name;
+  }
+  return getPayerName(expense, members);
+};
+
+// Helper to format crisp short date for expense cards
+const formatShortExpenseDate = (dateValue) => {
+  if (!dateValue) return '';
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};
+
 // Helper to safely resolve participant list (who shares in this expense)
 const getParticipants = (expense, members) => {
   if (expense.participants && expense.participants.length > 0) {
@@ -600,6 +619,14 @@ const EnterpriseGroupReport = React.forwardRef(({
               </p>
             </div>
             <div className="flex items-center gap-2 sm:gap-4 shrink-0 text-[8px] sm:text-xs">
+              {group?.createdAt && (
+                <p>
+                  <span className="text-slate-400 font-semibold">Created:</span>{' '}
+                  <span className="text-slate-800 dark:text-slate-200 font-bold ml-0.5 sm:ml-1">
+                    {new Date(group.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  </span>
+                </p>
+              )}
               <p>
                 <span className="text-slate-400 font-semibold">Date:</span>{' '}
                 <span className="text-slate-800 dark:text-slate-200 font-bold ml-0.5 sm:ml-1">
@@ -725,6 +752,11 @@ const EnterpriseGroupReport = React.forwardRef(({
                         record.user?.phone ||
                         ''
                       ).trim();
+                      const memberEmail = (
+                        member?.user?.email ||
+                        record.user?.email ||
+                        ''
+                      ).trim();
 
                       return (
                         <tr 
@@ -759,12 +791,17 @@ const EnterpriseGroupReport = React.forwardRef(({
                                 <Info size={10} /> Details
                               </span>
                             </div>
-                            {memberMobile && (
-                              <div className="text-[7px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1 mt-0.5 truncate max-w-[115px] sm:max-w-none">
+                            {memberMobile ? (
+                              <div className="text-[7px] sm:text-xs text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1 mt-0.5 truncate max-w-[125px] sm:max-w-none">
                                 <Phone size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0 hidden sm:inline" />
-                                <span>{memberMobile}</span>
+                                <span className="truncate">{memberMobile}</span>
                               </div>
-                            )}
+                            ) : memberEmail ? (
+                              <div className="text-[7px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 truncate max-w-[125px] sm:max-w-none">
+                                <Mail size={10} className="text-slate-400 dark:text-slate-500 shrink-0 hidden sm:inline" />
+                                <span className="truncate">{memberEmail}</span>
+                              </div>
+                            ) : null}
                           </td>
                           <td className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right font-semibold text-[8px] sm:text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             ₹{Number(record.totalPaid || 0).toFixed(2)}
@@ -1249,8 +1286,12 @@ const EnterpriseGroupReport = React.forwardRef(({
                           </div>
                         </div>
 
-                        <span className="text-[6px] sm:text-[9px] text-slate-400 shrink-0 hidden xs:inline-block">
-                          {new Date(expense.date || expense.createdAt).toLocaleDateString()}
+                        <span
+                          className="inline-flex items-center gap-0.5 sm:gap-1 text-[6.5px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 shrink-0 whitespace-nowrap"
+                          title={`Expense date: ${new Date(expense.date || expense.createdAt).toLocaleString()}`}
+                        >
+                          <Calendar size={10} className="hidden sm:inline shrink-0" />
+                          {formatShortExpenseDate(expense.date || expense.createdAt)}
                         </span>
                       </div>
 
@@ -1479,6 +1520,20 @@ const EnterpriseGroupReport = React.forwardRef(({
                         </p>
                       </div>
                       <div>
+                        <span className="text-slate-400 font-bold uppercase text-[10px]">Added By</span>
+                        <p className="font-bold text-indigo-700 dark:text-indigo-300 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span>{getAddedByName(selectedExpense, members)}</span>
+                          {(selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() &&
+                           (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() &&
+                           (selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() !==
+                           (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() && (
+                            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                              Creator
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <div>
                         <span className="text-slate-400 font-bold uppercase text-[10px]">Payment Method</span>
                         <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                           {selectedExpense.paymentMethod || 'UPI'}
@@ -1549,6 +1604,7 @@ const EnterpriseGroupReport = React.forwardRef(({
                             }
 
                             const isPayer = (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() === (p._id || '').toString();
+                            const isAddedBy = (selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() === (p._id || '').toString();
 
                             return (
                               <div key={idx} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900">
@@ -1559,13 +1615,18 @@ const EnterpriseGroupReport = React.forwardRef(({
                                     alt="avatar"
                                   />
                                   <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
                                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                         {p.name || 'Member'}
                                       </p>
                                       {isPayer && (
                                         <span className="text-[9px] font-extrabold text-emerald-700 bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 px-1.5 py-0.2 rounded">
                                           Payer
+                                        </span>
+                                      )}
+                                      {isAddedBy && !isPayer && (
+                                        <span className="text-[9px] font-extrabold text-indigo-700 bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 px-1.5 py-0.2 rounded">
+                                          Added By
                                         </span>
                                       )}
                                     </div>
@@ -2317,6 +2378,12 @@ const EnterpriseGroupReport = React.forwardRef(({
                               </p>
                               <p className="text-[10px] text-slate-400 mt-0.5">
                                 {new Date(exp.date || exp.createdAt).toLocaleDateString()} • Paid by {getPayerName(exp, members)}
+                                {(exp.addedBy?._id || exp.addedBy || '').toString() &&
+                                 (exp.paidBy?._id || exp.paidBy || '').toString() &&
+                                 (exp.addedBy?._id || exp.addedBy || '').toString() !==
+                                 (exp.paidBy?._id || exp.paidBy || '').toString()
+                                  ? ` • Added by ${getAddedByName(exp, members)}`
+                                  : ''}
                                 {userShare > 0 ? ` • Share ₹${userShare.toFixed(2)}` : ''}
                               </p>
                             </div>

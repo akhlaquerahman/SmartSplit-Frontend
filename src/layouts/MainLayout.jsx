@@ -6,6 +6,8 @@ import Footer from '../components/Footer';
 import AIChatWidget from '../components/ai/AIChatWidget';
 import DevModeFAB from '../components/ai/debugger/DevModeFAB';
 import DebuggerDrawer from '../components/ai/debugger/DebuggerDrawer';
+import AppInstallActions from '../components/AppInstallActions';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { 
   LayoutDashboard, 
   Users, 
@@ -22,7 +24,9 @@ import {
   Bell,
   MoreVertical,
   CheckCircle2,
-  Compass
+  Compass,
+  Smartphone,
+  Monitor
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../utils/api';
@@ -42,6 +46,7 @@ const MainLayout = ({ children }) => {
   const [unreadItems, setUnreadItems] = useState([]);
   const [hideMobileBottomNav, setHideMobileBottomNav] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { isInstalled, installDesktopApp } = usePWAInstall();
 
   useEffect(() => {
     const handleToggleNav = (e) => {
@@ -294,6 +299,9 @@ const MainLayout = ({ children }) => {
             </div>
             
             <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
+              {/* Enterprise Android APK & Desktop App One-Click Installers */}
+              <AppInstallActions />
+
               <button
                 onClick={toggleTheme}
                 className="p-2 md:p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 dark:text-slate-400 transition-colors"
@@ -468,6 +476,38 @@ const MainLayout = ({ children }) => {
                           <UserIcon size={16} />
                           Profile
                         </Link>
+                        <a
+                          href="/SmartSplit.apk"
+                          download="SmartSplit.apk"
+                          onClick={() => setShowTopProfileMenu(false)}
+                          className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 rounded-lg transition-colors"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Smartphone size={16} />
+                            Download APK
+                          </span>
+                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                            Android
+                          </span>
+                        </a>
+                        {!isInstalled && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowTopProfileMenu(false);
+                              installDesktopApp();
+                            }}
+                            className="hidden md:flex w-full items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 rounded-lg transition-colors text-left cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Monitor size={16} />
+                              Install App
+                            </span>
+                            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                              PC / Mac
+                            </span>
+                          </button>
+                        )}
                         <button 
                           onClick={() => { setShowTopProfileMenu(false); handleLogout(); }}
                           className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition-colors text-left"

@@ -15,11 +15,10 @@ const EnterpriseGroupCard = ({ group, onClick, onDelete, onToggleArchive }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
-  // Mock data for demonstration purposes if not present in DB
-  const budget = group.budget || 25000;
-  const spent = group.totalExpenses || Math.floor(Math.random() * 20000);
+  const budget = Number(group.budget ?? 25000);
+  const spent = Number(group.totalExpenses ?? 0);
   const remaining = budget - spent;
-  const progressPercent = Math.min((spent / budget) * 100, 100);
+  const progressPercent = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
   
   let health = 'healthy';
   if (progressPercent >= 100) health = 'over_budget';
@@ -119,7 +118,7 @@ const EnterpriseGroupCard = ({ group, onClick, onDelete, onToggleArchive }) => {
             <div>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Budget Utilization</p>
               <p className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1">
-                ₹{spent.toLocaleString()} <span className="text-[10px] font-medium text-slate-400">/ ₹{budget.toLocaleString()}</span>
+                ₹{spent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-[10px] font-medium text-slate-400">/ ₹{budget.toLocaleString()}</span>
               </p>
             </div>
             <span className={cn(

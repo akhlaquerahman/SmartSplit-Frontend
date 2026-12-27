@@ -18,6 +18,27 @@ if (!clientId) {
   throw new Error('Missing VITE_GOOGLE_CLIENT_ID. Set this in your Netlify/Vercel environment variables.');
 }
 
+// Capture PWA install prompt early before React mounts
+window.__smartSplitInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.__smartSplitInstallPrompt = e;
+  window.dispatchEvent(new CustomEvent('smartsplit_pwa_install_ready'));
+});
+
+window.addEventListener('appinstalled', () => {
+  window.__smartSplitInstallPrompt = null;
+  window.dispatchEvent(new CustomEvent('smartsplit_pwa_installed'));
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('Service worker registration skipped:', err?.message);
+    });
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <GoogleOAuthProvider clientId={clientId}>

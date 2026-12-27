@@ -30,12 +30,14 @@ const useAIChatStore = create(
       updateLastMessage: (delta, metadata = {}) => set((state) => {
         const newMessages = [...state.messages];
         if (newMessages.length > 0) {
-          const last = newMessages[newMessages.length - 1];
+          const lastIndex = newMessages.length - 1;
+          const last = newMessages[lastIndex];
           if (last.role === 'assistant') {
-            last.content += delta;
-            if (metadata) {
-              last.metadata = { ...(last.metadata || {}), ...metadata };
-            }
+            newMessages[lastIndex] = {
+              ...last,
+              content: (last.content || '') + delta,
+              ...(metadata ? { metadata: { ...(last.metadata || {}), ...metadata } } : {})
+            };
           }
         }
         return { messages: newMessages };

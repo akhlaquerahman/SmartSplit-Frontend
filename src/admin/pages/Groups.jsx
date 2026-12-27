@@ -61,15 +61,15 @@ const Groups = () => {
       
       const response = await api.get(`/admin/groups?${params}`);
       
-      // Inject some mock properties for the visual demo if they are missing
-      const enhancedGroups = response.data.groups.map(g => ({
+      const normalizedGroups = (response.data.groups || []).map(g => ({
         ...g,
-        isArchived: g.isArchived || false,
-        budget: g.budget || 25000,
-        totalExpenses: g.totalExpenses || Math.floor(Math.random() * 20000)
+        isArchived: Boolean(g.isArchived),
+        budget: Number(g.budget ?? 25000),
+        totalExpenses: Number(g.totalExpenses ?? 0),
+        expensesCount: Number(g.expensesCount ?? 0)
       }));
       
-      setGroups(enhancedGroups);
+      setGroups(normalizedGroups);
       setTotalPages(response.data.pages);
     } catch (error) {
       console.error('Error fetching groups:', error);

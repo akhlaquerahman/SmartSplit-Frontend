@@ -4,7 +4,7 @@ import { io } from 'socket.io-client';
 import useGroupStore from '../store/useGroupStore';
 import useAuthStore from '../store/useAuthStore';
 import api from '../utils/api';
-import { Plus, ChevronLeft, Receipt, HandCoins, UserPlus, Info, Image, X, UploadCloud, QrCode, MessageCircle, Edit2, Trash2, History, Calendar, AlertTriangle, FileText, Download, Printer, FileSpreadsheet, Mail } from 'lucide-react';
+import { Plus, ChevronLeft, Receipt, HandCoins, UserPlus, Users, Info, Image, X, UploadCloud, QrCode, MessageCircle, Edit2, Trash2, History, Calendar, AlertTriangle, FileText, Download, Printer, FileSpreadsheet, Mail } from 'lucide-react';
 import { useReactToPrint } from 'react-to-print';
 import ChatDrawer from '../components/ChatDrawer';
 import ProofViewer from '../components/ProofViewer';
@@ -919,7 +919,7 @@ const GroupDetails = () => {
 
   return (
     <div className="space-y-4 pb-24 md:pb-6">
-      <div className="flex items-center gap-3 px-1 md:px-0">
+      <div className="w-full max-w-[1000px] mx-auto flex items-center gap-3 px-0.5 md:px-0">
         <button onClick={() => navigate('/dashboard')} className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
           <ChevronLeft size={24} />
         </button>
@@ -927,12 +927,12 @@ const GroupDetails = () => {
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 text-sm">
+        <div className="w-full max-w-[1000px] mx-auto rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 text-sm">
           {error}
         </div>
       )}
 
-      <div className="flex flex-col">
+      <div className="w-full max-w-[1000px] mx-auto flex flex-col">
         {/* ================================================= */}
         {/* HEADER */}
         {/* ================================================= */}
@@ -942,41 +942,51 @@ const GroupDetails = () => {
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white via-blue-100 to-transparent" />
           </div>
           
-          <div className="relative flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 md:gap-5 min-w-0">
+          <div className="relative flex items-center justify-between gap-2.5 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 md:gap-5 min-w-0 flex-1">
               {/* Enterprise Group Members Avatar Cluster */}
               <GroupAvatarCluster members={activeGroup.members || []} />
               <div className="min-w-0">
-                <h2 className="text-lg md:text-3xl font-extrabold md:font-black tracking-tight leading-tight truncate">{activeGroup.name}</h2>
+                <h2 className="text-base sm:text-lg md:text-3xl font-extrabold md:font-black tracking-tight leading-tight truncate">{activeGroup.name}</h2>
                 <p className="text-blue-100/90 dark:text-slate-300 text-[10px] md:text-sm mt-0.5 md:mt-1.5 font-medium max-w-xl line-clamp-1 md:line-clamp-2">
                   {activeGroup.description || 'No description provided.'}
                 </p>
+                {activeGroup.createdAt && (
+                  <p className="inline-flex items-center gap-1 text-[9.5px] md:text-xs font-semibold text-blue-100/85 dark:text-slate-400 mt-1">
+                    <Calendar size={11} className="shrink-0 opacity-85" />
+                    <span>
+                      Created{' '}
+                      {new Date(activeGroup.createdAt).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                      })}
+                    </span>
+                    {activeGroup.createdBy?.name && (
+                      <span className="hidden sm:inline"> • By {activeGroup.createdBy.name}</span>
+                    )}
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Edit/Delete Top-Right 3-dot dropdown menu on Mobile, and inline on Desktop */}
+            {/* Enterprise Hero Actions: Manage Members Outside + Edit/Delete in 3-Dot Menu */}
             {isAdmin && (
-              <div className="relative shrink-0 flex items-center gap-2">
-                {/* Desktop Actions */}
-                <div className="hidden md:flex gap-2">
-                  <button 
-                    onClick={() => setShowEditModal(true)}
-                    className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-800 rounded-2xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm border text-slate-700"
-                  >
-                    <Edit2 size={16} /> Edit
-                  </button>
-                  <button 
-                    onClick={handleDeleteGroup}
-                    disabled={isDeleting}
-                    className="px-4 py-2.5 bg-white hover:bg-red-50 text-red-600 rounded-2xl text-xs md:text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm border"
-                  >
-                    <Trash2 size={16} /> Delete
-                  </button>
-                </div>
+              <div className="relative shrink-0 flex items-center gap-1 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddMember(true)}
+                  className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
+                  title="Manage & Add Group Members"
+                >
+                  <Users size={13} className="shrink-0 sm:w-4 sm:h-4" />
+                  <span>
+                    Members<span className="hidden sm:inline"> ({activeGroup.members?.length || 0})</span>
+                  </span>
+                </button>
 
-                {/* Mobile Actions 3-dot Toggle Button */}
-                <div className="md:hidden relative">
-                  <button 
+                <div className="relative">
+                  <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -984,15 +994,14 @@ const GroupDetails = () => {
                     }}
                     aria-expanded={openGroupMenu}
                     aria-label="Group options"
-                    className="p-2 hover:bg-white/15 active:bg-white/25 rounded-xl text-white transition-colors cursor-pointer"
-                    title="Group Options"
+                    className="p-1.5 sm:p-2 hover:bg-white/15 active:bg-white/25 rounded-xl text-white transition-colors cursor-pointer"
+                    title="Edit or Delete Group"
                   >
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
                     </svg>
                   </button>
 
-                  {/* Compact Dropdown Menu */}
                   <AnimatePresence>
                     {openGroupMenu && (
                       <>
@@ -1024,7 +1033,7 @@ const GroupDetails = () => {
                             disabled={isDeleting}
                             className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50"
                           >
-                            <Trash2 size={14} /> Delete Group
+                            <Trash2 size={14} /> {isDeleting ? 'Deleting...' : 'Delete Group'}
                           </button>
                         </motion.div>
                       </>
@@ -1040,90 +1049,85 @@ const GroupDetails = () => {
         {/* UNIFIED ENTERPRISE REPORT & ACTION CONTROL DOCK   */}
         {/* Exact width matching report card (max-w-[1000px]) */}
         {/* ================================================= */}
-        <div className="w-full max-w-[1000px] mx-auto mt-4 md:mt-6 px-1 md:px-0">
+        <div className="w-full mt-3 md:mt-5">
           
-          {/* Top Action Toolbar - Seamless Full-Width Proportional Dock (Zero Center Gap) */}
-          <div className="w-full bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 rounded-2xl p-2 md:p-2.5 shadow-md shadow-slate-200/50 dark:shadow-black/40 mb-3">
-            <div className="grid grid-cols-2 md:flex md:flex-row md:items-center gap-2 md:gap-2.5 w-full">
-              
-              {/* 1. Primary: Add Expense */}
-              <button 
-                onClick={() => setShowExpenseModal(true)} 
-                className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer order-1 whitespace-nowrap"
-              >
-                <Plus size={16} strokeWidth={2.5} className="shrink-0" />
-                <span>Add Expense</span>
-              </button>
-              
-              {/* 2. Success: Settle Up */}
-              <button 
-                onClick={() => setShowSettlementModal(true)} 
-                className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer order-2 whitespace-nowrap"
-              >
-                <QrCode size={16} strokeWidth={2.5} className="shrink-0" />
-                <span>Settle Up</span>
-              </button>
-              
-              {/* 3. Outline: Add Member (admin only) */}
-              {isAdmin && (
+          {/* Top Action Toolbar - Seamless Enterprise Dock (2 Crisp Single-Line Rows on Mobile, 1 Row on Desktop) */}
+          <div className="w-full bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5 sm:p-2 md:p-2.5 shadow-md shadow-slate-200/50 dark:shadow-black/40 mb-3">
+            <div className="flex flex-col md:flex-row md:items-center gap-1.5 md:gap-2.5 w-full">
+
+              {/* Row 1 (Mobile): Primary Workspace & Collaboration Actions */}
+              <div className="grid grid-cols-3 gap-1.5 md:contents">
+                {/* 1. Primary: Add Expense */}
                 <button 
-                  onClick={() => setShowAddMember(true)} 
-                  className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer order-7 md:order-3 whitespace-nowrap"
+                  onClick={() => setShowExpenseModal(true)} 
+                  className="w-full md:flex-1 h-[38px] md:h-[44px] px-1.5 sm:px-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer md:order-1 whitespace-nowrap"
                 >
-                  <UserPlus size={16} strokeWidth={2.5} className="shrink-0" />
-                  <span>Add Member</span>
+                  <Plus size={14} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                  <span>Add Expense</span>
                 </button>
-              )}
+                
+                {/* 2. Success: Settle Up */}
+                <button 
+                  onClick={() => setShowSettlementModal(true)} 
+                  className="w-full md:flex-1 h-[38px] md:h-[44px] px-1.5 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer md:order-2 whitespace-nowrap"
+                >
+                  <QrCode size={13} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                  <span>Settle Up</span>
+                </button>
 
-              {/* 4. Action: PDF */}
-              <button 
-                onClick={handlePrint} 
-                className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer order-3 md:order-4 whitespace-nowrap"
-                title="Download or Print Report as PDF"
-              >
-                <Download size={16} strokeWidth={2.5} className="shrink-0" />
-                <span>PDF</span>
-              </button>
+                {/* 3. Ghost: Chat */}
+                <button 
+                  onClick={() => setShowChat(true)} 
+                  className="w-full md:flex-1 h-[38px] md:h-[44px] px-1.5 sm:px-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-7 whitespace-nowrap"
+                  title="Open Group Chat"
+                >
+                  <MessageCircle size={13} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                  <span>Chat</span>
+                </button>
+              </div>
 
-              {/* 5. Enterprise Feature: Export Excel (.xlsx) / CSV */}
-              <button 
-                onClick={handleExportExcel} 
-                className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer order-4 md:order-5 whitespace-nowrap"
-                title="Export Complete Spreadsheet in Excel (.xlsx) format with Summary, Balances & History"
-              >
-                <FileSpreadsheet size={16} strokeWidth={2.5} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>Excel</span>
-              </button>
+              {/* Row 2 (Mobile): Export & Dispatch Actions (Single Row) */}
+              <div className="grid grid-cols-4 gap-1.5 md:contents">
+                {/* 5. Action: PDF */}
+                <button 
+                  onClick={handlePrint} 
+                  className="w-full md:flex-1 h-[36px] md:h-[44px] px-1 sm:px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-4 whitespace-nowrap"
+                  title="Download or Print Report as PDF"
+                >
+                  <Download size={13} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                  <span>PDF</span>
+                </button>
 
-              {/* 6. Action: Share on WhatsApp */}
-              <button 
-                onClick={() => enterpriseReportRef.current?.shareOnWhatsApp?.()} 
-                className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs shadow-emerald-500/20 transition-all active:scale-95 cursor-pointer order-5 md:order-6 whitespace-nowrap"
-                title="Generate Crystal-Clear Report Image & Share on WhatsApp"
-              >
-                <WhatsAppIcon className="w-4 h-4 fill-current shrink-0" />
-                <span>WhatsApp</span>
-              </button>
+                {/* 6. Enterprise Feature: Export Excel (.xlsx) / CSV */}
+                <button 
+                  onClick={handleExportExcel} 
+                  className="w-full md:flex-1 h-[36px] md:h-[44px] px-1 sm:px-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-5 whitespace-nowrap"
+                  title="Export Complete Spreadsheet in Excel (.xlsx) format with Summary, Balances & History"
+                >
+                  <FileSpreadsheet size={13} strokeWidth={2.5} className="text-emerald-600 dark:text-emerald-400 shrink-0 md:w-4 md:h-4" />
+                  <span>Excel</span>
+                </button>
 
-              {/* 7. Action: Email Report PDF */}
-              <button 
-                onClick={() => setShowEmailModal(true)} 
-                className="w-full md:flex-1 h-[42px] md:h-[44px] px-2 md:px-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer order-6 md:order-7 whitespace-nowrap"
-                title="Email Verified Statement PDF directly to any Email Address"
-              >
-                <Mail size={16} strokeWidth={2.5} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span>Email</span>
-              </button>
+                {/* 7. Action: Share on WhatsApp */}
+                <button 
+                  onClick={() => enterpriseReportRef.current?.shareOnWhatsApp?.()} 
+                  className="w-full md:flex-1 h-[36px] md:h-[44px] px-1 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 shadow-xs shadow-emerald-500/20 transition-all active:scale-95 cursor-pointer md:order-6 whitespace-nowrap"
+                  title="Generate Crystal-Clear Report Image & Share on WhatsApp"
+                >
+                  <WhatsAppIcon className="w-3.5 h-3.5 md:w-4 md:h-4 fill-current shrink-0" />
+                  <span>WhatsApp</span>
+                </button>
 
-              {/* 8. Ghost: Chat */}
-              <button 
-                onClick={() => setShowChat(true)} 
-                className={`${isAdmin ? 'w-full md:flex-1 order-8 md:order-8' : 'col-span-2 md:flex-1 w-full order-7 md:order-8'} h-[42px] md:h-[44px] px-2 md:px-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/80 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap`}
-                title="Open Group Chat"
-              >
-                <MessageCircle size={16} strokeWidth={2.5} className="shrink-0" />
-                <span>Chat</span>
-              </button>
+                {/* 8. Action: Email Report PDF */}
+                <button 
+                  onClick={() => setShowEmailModal(true)} 
+                  className="w-full md:flex-1 h-[36px] md:h-[44px] px-1 sm:px-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-7 whitespace-nowrap"
+                  title="Email Verified Statement PDF directly to any Email Address"
+                >
+                  <Mail size={13} strokeWidth={2.5} className="text-indigo-600 dark:text-indigo-400 shrink-0 md:w-4 md:h-4" />
+                  <span>Email</span>
+                </button>
+              </div>
 
             </div>
           </div>

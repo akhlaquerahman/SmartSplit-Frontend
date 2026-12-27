@@ -19,8 +19,11 @@ import {
   Search,
   Archive,
   AlertTriangle,
-  Loader2
+  Loader2,
+  MessageCircle,
+  QrCode
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import api from '../../utils/api';
 import useAuthStore from '../../store/useAuthStore';
 import GroupAvatarCluster from '../../components/groups/GroupAvatarCluster';
@@ -28,6 +31,7 @@ import EnterpriseGroupReport, { WhatsAppIcon } from '../../components/reports/En
 import PrintableReport from '../../components/reports/PrintableReport';
 import EmailReportModal from '../../components/reports/EmailReportModal';
 import ProofViewer from '../../components/ProofViewer';
+import ChatDrawer from '../../components/ChatDrawer';
 import { exportGroupToExcel } from '../../utils/reportExportUtils';
 
 const formatLocalDateInput = (value) => {
@@ -60,6 +64,22 @@ const AdminGroupDetails = () => {
   // Modals
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [viewReceiptUrl, setViewReceiptUrl] = useState(null);
+  const [showChat, setShowChat] = useState(false);
+  const [openGroupMenu, setOpenGroupMenu] = useState(false);
+
+  // Settle Up Modal
+  const [showSettlementModal, setShowSettlementModal] = useState(false);
+  const [settlementForm, setSettlementForm] = useState({
+    payerId: '',
+    receiverId: '',
+    amount: '',
+    paymentType: 'UPI',
+    status: 'completed',
+    screenshot: '',
+    note: ''
+  });
+  const [submittingSettlement, setSubmittingSettlement] = useState(false);
+  const [settlementError, setSettlementError] = useState('');
 
   // Edit Group Modal
   const [showEditGroupModal, setShowEditGroupModal] = useState(false);
@@ -549,6 +569,65 @@ const AdminGroupDetails = () => {
     }
   };
 
+  const handleOpenSettlementModal = () => {
+    const suggested = group?.summary?.settlements?.[0];
+    setSettlementForm({
+      payerId: suggested?.from ? String(suggested.from) : (members[0]?.user?._id || ''),
+      receiverId: suggested?.to ? String(suggested.to) : (members[1]?.user?._id || ''),
+      amount: suggested?.amount ? String(Number(suggested.amount).toFixed(2)) : '',
+      paymentType: 'UPI',
+      status: 'completed',
+      screenshot: '',
+      note: ''
+    });
+    setSettlementError('');
+    setShowSettlementModal(true);
+  };
+
+  const handleSettlementScreenshotUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setSettlementError('Screenshot must be less than 5MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => setSettlementForm((prev) => ({ ...prev, screenshot: reader.result }));
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateAdminSettlement = async (e) => {
+    e.preventDefault();
+    setSettlementError('');
+    const parsedAmount = Number(settlementForm.amount);
+    if (!settlementForm.payerId || !settlementForm.receiverId) {
+      setSettlementError('Please select both payer and receiver.');
+      return;
+    }
+    if (settlementForm.payerId === settlementForm.receiverId) {
+      setSettlementError('Payer and receiver must be different members.');
+      return;
+    }
+    if (!parsedAmount || parsedAmount <= 0) {
+      setSettlementError('Please enter a valid positive settlement amount.');
+      return;
+    }
+
+    setSubmittingSettlement(true);
+    try {
+      await api.post(`/admin/groups/${id}/settlements`, {
+        ...settlementForm,
+        amount: parsedAmount
+      });
+      setShowSettlementModal(false);
+      await fetchGroupDetails({ silent: true });
+    } catch (err) {
+      setSettlementError(err.response?.data?.message || 'Failed to record settlement.');
+    } finally {
+      setSubmittingSettlement(false);
+    }
+  };
+
   const handleImageUpload = (event, setter) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -593,28 +672,27 @@ const AdminGroupDetails = () => {
   return (
     <div className="space-y-4 pb-16">
       {/* Top Breadcrumb Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => navigate('/admin/groups')}
-            className="p-2 -ml-1 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 -ml-1 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title="Back to Workspace Management"
           >
             <ChevronLeft size={20} />
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                Workspace Details &amp; Report
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h1 className="text-sm sm:text-xl font-black text-slate-900 dark:text-white truncate">
+                Workspace Details <span className="hidden sm:inline">&amp; Report</span>
               </h1>
-              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                <Shield size={10} /> Admin Console
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shrink-0 whitespace-nowrap">
+                <Shield size={9} /> <span className="sm:hidden">Admin</span><span className="hidden sm:inline">Admin Console</span>
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Owner: <strong className="text-slate-700 dark:text-slate-300">{group.createdBy?.name || 'Unknown'}</strong> • Created{' '}
-              {new Date(group.createdAt).toLocaleDateString()}
+            <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Owner: <strong className="text-slate-700 dark:text-slate-300">{group.createdBy?.name || 'Unknown'}</strong> • {new Date(group.createdAt).toLocaleDateString()}
             </p>
           </div>
         </div>
@@ -623,9 +701,10 @@ const AdminGroupDetails = () => {
           type="button"
           onClick={() => fetchGroupDetails({ silent: true })}
           disabled={refreshing}
-          className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+          className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] sm:text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs shrink-0 whitespace-nowrap"
+          title="Refresh workspace details"
         >
-          <RefreshCw size={14} className={refreshing ? 'animate-spin text-primary-600' : ''} />
+          <RefreshCw size={13} className={refreshing ? 'animate-spin text-primary-600' : ''} />
           <span>{refreshing ? 'Refreshing...' : 'Refresh'}</span>
         </button>
       </div>
@@ -637,122 +716,179 @@ const AdminGroupDetails = () => {
       )}
 
       {/* Enterprise Blue Workspace Hero Banner */}
-      <div className="w-full max-w-[1000px] mx-auto space-y-4">
-        <div className="relative z-20 bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 dark:from-slate-900 dark:to-slate-800 rounded-2xl md:rounded-[2rem] p-5 md:p-8 text-white shadow-sm">
+      <div className="w-full max-w-[1000px] mx-auto space-y-3 sm:space-y-4">
+        <div className="relative z-20 bg-gradient-to-r from-blue-700 via-blue-600 to-blue-500 dark:from-slate-900 dark:to-slate-800 rounded-2xl md:rounded-[2rem] p-4 sm:p-5 md:p-8 text-white shadow-sm">
           <div className="absolute inset-0 overflow-hidden rounded-2xl md:rounded-[2rem] pointer-events-none">
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white via-blue-100 to-transparent" />
           </div>
 
-          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
+          <div className="relative flex items-center justify-between gap-2.5 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0 flex-1">
               <GroupAvatarCluster members={members} />
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-xl md:text-3xl font-black tracking-tight truncate">{group.name}</h2>
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/20 text-white">
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-xl md:text-3xl font-black tracking-tight truncate">{group.name}</h2>
+                  <span className="text-[9px] sm:text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/20 text-white shrink-0">
                     {group.category || 'General'}
                   </span>
                   {group.isArchived && (
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-slate-900">
+                    <span className="text-[9px] sm:text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 shrink-0">
                       Archived
                     </span>
                   )}
                 </div>
-                <p className="text-blue-100/90 dark:text-slate-300 text-xs md:text-sm mt-1 max-w-xl line-clamp-2">
+                <p className="text-blue-100/90 dark:text-slate-300 text-[10px] sm:text-xs md:text-sm mt-0.5 sm:mt-1 max-w-xl line-clamp-1 sm:line-clamp-2">
                   {group.description || 'No description provided for this workspace.'}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleOpenEditGroup}
-                className="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-800 rounded-2xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
-              >
-                <Edit2 size={14} /> Edit Group
-              </button>
+            <div className="relative shrink-0 flex items-center gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setMemberActionError('');
                   setShowMembersModal(true);
                 }}
-                className="px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-2xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 rounded-xl sm:rounded-2xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
+                title="Manage & Add Group Members"
               >
-                <Users size={14} /> Members ({members.length})
+                <Users size={13} className="shrink-0 sm:w-4 sm:h-4" />
+                <span>
+                  Members<span className="hidden sm:inline"> ({members.length})</span>
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={handleDeleteGroup}
-                disabled={deletingGroup}
-                className="px-3.5 py-2.5 bg-white hover:bg-rose-50 text-rose-600 rounded-2xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 size={14} /> {deletingGroup ? 'Deleting...' : 'Delete'}
-              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenGroupMenu((prev) => !prev);
+                  }}
+                  aria-expanded={openGroupMenu}
+                  aria-label="Group options"
+                  className="p-1.5 sm:p-2 hover:bg-white/15 active:bg-white/25 rounded-xl text-white transition-colors cursor-pointer"
+                  title="Edit or Delete Group"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
+                  </svg>
+                </button>
+
+                <AnimatePresence>
+                  {openGroupMenu && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setOpenGroupMenu(false)} />
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.95, y: -8 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                        transition={{ duration: 0.15 }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-0 top-full mt-2 w-44 z-50 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-1.5 shadow-2xl text-slate-800 dark:text-white"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenGroupMenu(false);
+                            handleOpenEditGroup();
+                          }}
+                          className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer transition-colors"
+                        >
+                          <Edit2 size={14} className="text-primary-600 dark:text-primary-400" /> Edit Group
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenGroupMenu(false);
+                            handleDeleteGroup();
+                          }}
+                          disabled={deletingGroup}
+                          className="w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 flex items-center gap-2.5 cursor-pointer transition-colors disabled:opacity-50"
+                        >
+                          <Trash2 size={14} /> {deletingGroup ? 'Deleting...' : 'Delete Group'}
+                        </button>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Unified Enterprise Action Control Dock */}
-        <div className="w-full bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 rounded-2xl p-2 md:p-2.5 shadow-md shadow-slate-200/50 dark:shadow-black/40">
-          <div className="grid grid-cols-2 md:flex md:flex-row md:items-center gap-2 md:gap-2.5 w-full">
-            <button
-              type="button"
-              onClick={handleOpenAddExpense}
-              className="w-full md:flex-1 h-[42px] md:h-[44px] px-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <Plus size={16} strokeWidth={2.5} />
-              <span>Add Expense</span>
-            </button>
+        <div className="w-full bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5 sm:p-2 md:p-2.5 shadow-md shadow-slate-200/50 dark:shadow-black/40">
+          <div className="flex flex-col md:flex-row md:items-center gap-1.5 md:gap-2.5 w-full">
+            <div className="grid grid-cols-3 gap-1.5 md:contents">
+              <button
+                type="button"
+                onClick={handleOpenAddExpense}
+                className="w-full md:flex-1 h-[38px] md:h-[44px] px-1.5 sm:px-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer md:order-1 whitespace-nowrap"
+              >
+                <Plus size={14} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                <span>Add Expense</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setMemberActionError('');
-                setShowMembersModal(true);
-              }}
-              className="w-full md:flex-1 h-[42px] md:h-[44px] px-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <UserPlus size={16} strokeWidth={2.5} />
-              <span>Manage Members</span>
-            </button>
+              <button
+                type="button"
+                onClick={handleOpenSettlementModal}
+                className="w-full md:flex-1 h-[38px] md:h-[44px] px-1.5 sm:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer md:order-2 whitespace-nowrap"
+                title="Record or Request Settlement"
+              >
+                <QrCode size={13} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                <span>Settle Up</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="w-full md:flex-1 h-[42px] md:h-[44px] px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <Download size={16} strokeWidth={2.5} />
-              <span>PDF</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowChat(true)}
+                className="w-full md:flex-1 h-[38px] md:h-[44px] px-1.5 sm:px-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-7 whitespace-nowrap"
+                title="Open Group Chat"
+              >
+                <MessageCircle size={13} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                <span>Chat</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="w-full md:flex-1 h-[42px] md:h-[44px] px-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <FileSpreadsheet size={16} strokeWidth={2.5} className="text-emerald-600 dark:text-emerald-400" />
-              <span>Excel</span>
-            </button>
+            <div className="grid grid-cols-4 gap-1.5 md:contents">
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="w-full md:flex-1 h-[36px] md:h-[44px] px-1.5 md:px-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-3 whitespace-nowrap"
+              >
+                <Download size={13} strokeWidth={2.5} className="shrink-0 md:w-4 md:h-4" />
+                <span>PDF</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => enterpriseReportRef.current?.shareOnWhatsApp?.()}
-              className="w-full md:flex-1 h-[42px] md:h-[44px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 shadow-xs shadow-emerald-500/20 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <WhatsAppIcon className="w-4 h-4 fill-current shrink-0" />
-              <span>WhatsApp</span>
-            </button>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="w-full md:flex-1 h-[36px] md:h-[44px] px-1.5 md:px-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-4 whitespace-nowrap"
+              >
+                <FileSpreadsheet size={13} strokeWidth={2.5} className="text-emerald-600 dark:text-emerald-400 shrink-0 md:w-4 md:h-4" />
+                <span>Excel</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setShowEmailModal(true)}
-              className="w-full md:flex-1 h-[42px] md:h-[44px] px-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 rounded-xl text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            >
-              <Mail size={16} strokeWidth={2.5} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Email</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => enterpriseReportRef.current?.shareOnWhatsApp?.()}
+                className="w-full md:flex-1 h-[36px] md:h-[44px] px-1 md:px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 shadow-xs shadow-emerald-500/20 transition-all active:scale-95 cursor-pointer md:order-5 whitespace-nowrap"
+              >
+                <WhatsAppIcon className="w-3.5 h-3.5 md:w-4 md:h-4 fill-current shrink-0" />
+                <span>WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowEmailModal(true)}
+                className="w-full md:flex-1 h-[36px] md:h-[44px] px-1.5 md:px-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/80 rounded-xl text-[10.5px] sm:text-xs md:text-sm font-bold flex items-center justify-center gap-1 md:gap-1.5 transition-all active:scale-95 cursor-pointer md:order-6 whitespace-nowrap"
+              >
+                <Mail size={13} strokeWidth={2.5} className="text-indigo-600 dark:text-indigo-400 shrink-0 md:w-4 md:h-4" />
+                <span>Email</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -769,6 +905,7 @@ const AdminGroupDetails = () => {
           onViewReceipt={setViewReceiptUrl}
           onRespondSettlement={handleRespondSettlement}
           onOpenAddExpense={handleOpenAddExpense}
+          onOpenSettlement={handleOpenSettlementModal}
           onDownloadPdf={handlePrint}
         />
       </div>
@@ -1520,6 +1657,217 @@ const AdminGroupDetails = () => {
                     className="py-3.5 rounded-2xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs disabled:opacity-50 cursor-pointer"
                   >
                     {submittingEditExpense ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Group Chat Drawer */}
+      <ChatDrawer
+        groupId={id}
+        groupName={group.name}
+        isOpen={showChat}
+        onClose={() => setShowChat(false)}
+      />
+
+      {/* Enterprise Settle Up Modal */}
+      <AnimatePresence>
+        {showSettlementModal && (
+          <div
+            className="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm px-4 py-8"
+            onClick={() => setShowSettlementModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-slate-900 p-6 rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 dark:border-slate-800 mx-auto"
+            >
+              <div className="flex items-center justify-between mb-5">
+                <div>
+                  <h3 className="text-xl font-black text-slate-900 dark:text-white">Settle Up (Admin)</h3>
+                  <p className="text-slate-500 text-xs mt-0.5">Record an instant or pending settlement between group members.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSettlementModal(false)}
+                  className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {group?.summary?.settlements?.length > 0 && (
+                <div className="mb-4 p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 mb-2">
+                    Suggested Dues (Click to Auto-Fill)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.summary.settlements.map((s, idx) => {
+                      const fromUser = members.find((m) => String(m.user?._id) === String(s.from))?.user;
+                      const toUser = members.find((m) => String(m.user?._id) === String(s.to))?.user;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            setSettlementForm((prev) => ({
+                              ...prev,
+                              payerId: String(s.from),
+                              receiverId: String(s.to),
+                              amount: String(Number(s.amount).toFixed(2))
+                            }))
+                          }
+                          className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500 cursor-pointer transition-colors"
+                        >
+                          {fromUser?.name?.split(' ')[0] || 'User'} → {toUser?.name?.split(' ')[0] || 'User'}:{' '}
+                          <span className="text-emerald-600 dark:text-emerald-400 font-black">
+                            ₹{Number(s.amount).toFixed(2)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleCreateAdminSettlement} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Who is paying?</label>
+                    <select
+                      value={settlementForm.payerId}
+                      onChange={(e) => setSettlementForm({ ...settlementForm, payerId: e.target.value })}
+                      className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none"
+                    >
+                      <option value="">Choose payer</option>
+                      {members.map((m) => (
+                        <option key={m.user?._id} value={m.user?._id}>
+                          {m.user?.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Receiving member</label>
+                    <select
+                      value={settlementForm.receiverId}
+                      onChange={(e) => setSettlementForm({ ...settlementForm, receiverId: e.target.value })}
+                      className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none"
+                    >
+                      <option value="">Choose receiver</option>
+                      {members
+                        .filter((m) => String(m.user?._id) !== String(settlementForm.payerId))
+                        .map((m) => (
+                          <option key={m.user?._id} value={m.user?._id}>
+                            {m.user?.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Amount (₹)</label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={settlementForm.amount}
+                      onChange={(e) => setSettlementForm({ ...settlementForm, amount: e.target.value })}
+                      placeholder="0.00"
+                      className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-bold outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Payment Type</label>
+                    <select
+                      value={settlementForm.paymentType}
+                      onChange={(e) => setSettlementForm({ ...settlementForm, paymentType: e.target.value })}
+                      className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none"
+                    >
+                      <option value="UPI">UPI</option>
+                      <option value="CASH">Cash</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Status</label>
+                    <select
+                      value={settlementForm.status}
+                      onChange={(e) => setSettlementForm({ ...settlementForm, status: e.target.value })}
+                      className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold outline-none"
+                    >
+                      <option value="completed">Completed</option>
+                      <option value="pending">Pending Request</option>
+                    </select>
+                  </div>
+                </div>
+
+                {settlementForm.receiverId && (() => {
+                  const receiverUser = members.find((m) => String(m.user?._id) === String(settlementForm.receiverId))?.user;
+                  if (!receiverUser?.upiId) return null;
+                  return (
+                    <div className="p-3 bg-primary-50/70 dark:bg-primary-900/20 rounded-2xl border border-primary-100 dark:border-primary-800 flex items-center gap-3">
+                      <QRCodeSVG
+                        value={`upi://pay?pa=${receiverUser.upiId}&pn=${encodeURIComponent(receiverUser.name)}&cu=INR&am=${settlementForm.amount || ''}`}
+                        size={72}
+                        className="rounded-lg bg-white p-1 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">UPI: {receiverUser.upiId}</p>
+                        <p className="text-[11px] text-slate-500">Receiver verified UPI ID</p>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Proof Screenshot (Optional)</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSettlementScreenshotUpload}
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-2 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Note</label>
+                  <input
+                    type="text"
+                    value={settlementForm.note}
+                    onChange={(e) => setSettlementForm({ ...settlementForm, note: e.target.value })}
+                    placeholder="Optional audit note"
+                    className="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs outline-none"
+                  />
+                </div>
+
+                {settlementError && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-800 p-3 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    {settlementError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowSettlementModal(false)}
+                    className="py-3 rounded-2xl border border-slate-200 dark:border-slate-700 font-bold text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingSettlement}
+                    className="py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs disabled:opacity-50 cursor-pointer"
+                  >
+                    {submittingSettlement ? 'Recording...' : 'Record Settlement'}
                   </button>
                 </div>
               </form>
