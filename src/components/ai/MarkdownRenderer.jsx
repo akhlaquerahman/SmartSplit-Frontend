@@ -49,15 +49,15 @@ const CodeBlock = ({ language, codeString }) => {
 const MarkdownRenderer = ({ content }) => {
   if (!content) return <span className="animate-pulse">...</span>;
 
-  // Preprocess content: preserve single line breaks line-by-line and format bullets cleanly
+  // Preprocess content: preserve single line breaks in prose without altering Markdown table rows
   const formattedContent = typeof content === 'string'
     ? content
         .replace(/\r\n/g, '\n')
-        .replace(/([^\n])\n([^\n])/g, '$1  \n$2')
+        .replace(/([^\n|])\n([^\n|])/g, '$1  \n$2')
     : content;
 
   return (
-    <div className="markdown-body text-gray-800 text-[15px] leading-relaxed select-text space-y-2">
+    <div className="markdown-body text-gray-800 dark:text-slate-200 text-sm sm:text-[15px] leading-relaxed select-text space-y-2">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw]}
@@ -92,52 +92,52 @@ const MarkdownRenderer = ({ content }) => {
           // GFM Table
           table({ children }) {
             return (
-              <div className="my-3 overflow-x-auto rounded-xl border border-gray-200 shadow-sm bg-white">
-                <table className="w-full text-left border-collapse text-sm">
+              <div className="my-3 overflow-x-auto rounded-xl border border-gray-200 dark:border-slate-700/80 shadow-sm bg-white dark:bg-slate-900">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   {children}
                 </table>
               </div>
             );
           },
           thead({ children }) {
-            return <thead className="bg-gray-100/80 border-b border-gray-200 text-gray-800 font-semibold">{children}</thead>;
+            return <thead className="bg-gray-100/80 dark:bg-slate-800/90 border-b border-gray-200 dark:border-slate-700 text-gray-800 dark:text-slate-100 font-semibold">{children}</thead>;
           },
           tbody({ children }) {
-            return <tbody className="divide-y divide-gray-100 bg-white">{children}</tbody>;
+            return <tbody className="divide-y divide-gray-100 dark:divide-slate-800 bg-white dark:bg-slate-900">{children}</tbody>;
           },
           tr({ children }) {
-            return <tr className="hover:bg-gray-50/70 transition-colors">{children}</tr>;
+            return <tr className="hover:bg-gray-50/70 dark:hover:bg-slate-800/50 transition-colors">{children}</tr>;
           },
           th({ children }) {
-            return <th className="px-4 py-3 font-semibold text-gray-900 border-r border-gray-200 last:border-r-0 text-left text-xs uppercase tracking-wider bg-gray-100/60">{children}</th>;
+            return <th className="px-3 sm:px-4 py-2.5 sm:py-3 font-semibold text-gray-900 dark:text-slate-100 border-r border-gray-200 dark:border-slate-700 last:border-r-0 text-left text-[11px] uppercase tracking-wider bg-gray-100/60 dark:bg-slate-800/70 whitespace-nowrap">{children}</th>;
           },
           td({ children }) {
-            return <td className="px-4 py-2.5 text-gray-700 border-r border-gray-100 last:border-r-0">{children}</td>;
+            return <td className="px-3 sm:px-4 py-2 sm:py-2.5 text-gray-700 dark:text-slate-300 border-r border-gray-100 dark:border-slate-800 last:border-r-0 whitespace-nowrap">{children}</td>;
           },
 
           // Typography & Headings
           h1({ children }) {
-            return <h1 className="text-xl font-bold text-gray-900 mt-4 mb-2 pb-1 border-b border-gray-200">{children}</h1>;
+            return <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white mt-4 mb-2 pb-1 border-b border-gray-200 dark:border-slate-700">{children}</h1>;
           },
           h2({ children }) {
-            return <h2 className="text-lg font-bold text-gray-900 mt-3 mb-2">{children}</h2>;
+            return <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white mt-3 mb-2">{children}</h2>;
           },
           h3({ children }) {
-            return <h3 className="text-base font-semibold text-gray-900 mt-3 mb-1.5">{children}</h3>;
+            return <h3 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white mt-3 mb-1.5">{children}</h3>;
           },
           h4({ children }) {
-            return <h4 className="text-sm font-semibold text-gray-900 mt-2 mb-1">{children}</h4>;
+            return <h4 className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white mt-2 mb-1">{children}</h4>;
           },
 
           // Paragraphs & Lists
           p({ children }) {
-            return <p className="mb-2.5 last:mb-0 leading-relaxed text-gray-800">{children}</p>;
+            return <p className="mb-2.5 last:mb-0 leading-relaxed text-gray-800 dark:text-slate-200">{children}</p>;
           },
           ul({ children }) {
-            return <ul className="list-disc list-outside ml-6 space-y-1 my-2 text-gray-800">{children}</ul>;
+            return <ul className="list-disc list-outside ml-6 space-y-1 my-2 text-gray-800 dark:text-slate-200">{children}</ul>;
           },
           ol({ children }) {
-            return <ol className="list-decimal list-outside ml-6 space-y-1 my-2 text-gray-800">{children}</ol>;
+            return <ol className="list-decimal list-outside ml-6 space-y-1 my-2 text-gray-800 dark:text-slate-200">{children}</ol>;
           },
           li({ children }) {
             return <li className="leading-relaxed pl-1">{children}</li>;
@@ -145,22 +145,22 @@ const MarkdownRenderer = ({ content }) => {
 
           // Text Styles
           strong({ children }) {
-            return <strong className="font-semibold text-gray-900">{children}</strong>;
+            return <strong className="font-semibold text-gray-900 dark:text-white">{children}</strong>;
           },
           em({ children }) {
-            return <em className="italic text-gray-800">{children}</em>;
+            return <em className="italic text-gray-800 dark:text-slate-200">{children}</em>;
           },
           u({ children }) {
-            return <u className="underline underline-offset-4 decoration-gray-400">{children}</u>;
+            return <u className="underline underline-offset-4 decoration-gray-400 dark:decoration-slate-500">{children}</u>;
           },
           del({ children }) {
-            return <del className="line-through text-gray-500">{children}</del>;
+            return <del className="line-through text-gray-500 dark:text-slate-400">{children}</del>;
           },
 
           // Blockquote & Links
           blockquote({ children }) {
             return (
-              <blockquote className="border-l-4 border-blue-500 pl-4 py-1.5 my-3 bg-blue-50/50 rounded-r-lg text-gray-700 italic border-y-0">
+              <blockquote className="border-l-4 border-blue-500 pl-4 py-1.5 my-3 bg-blue-50/50 dark:bg-blue-950/30 rounded-r-lg text-gray-700 dark:text-slate-300 italic border-y-0">
                 {children}
               </blockquote>
             );
@@ -171,14 +171,14 @@ const MarkdownRenderer = ({ content }) => {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-600 hover:text-blue-800 underline underline-offset-2 font-medium transition-colors"
+                className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 underline underline-offset-2 font-medium transition-colors"
               >
                 {children}
               </a>
             );
           },
           hr() {
-            return <hr className="my-4 border-t border-gray-200" />;
+            return <hr className="my-4 border-t border-gray-200 dark:border-slate-700" />;
           }
         }}
       >

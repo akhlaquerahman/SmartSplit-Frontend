@@ -18,6 +18,16 @@ import {
 } from 'lucide-react';
 import api from '../../../utils/api';
 import { cn } from '../../../utils/cn';
+import MarkdownRenderer from '../../../components/ai/MarkdownRenderer';
+
+const stripMarkdownPreview = (text) => {
+  if (!text) return '';
+  return String(text)
+    .replace(/<[^>]+>/g, '')
+    .replace(/[#*_`>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
 
 const formatDateTime = (ts) => {
   if (!ts) return '';
@@ -417,7 +427,7 @@ const Conversations = () => {
                             <span className="font-semibold text-slate-700 dark:text-slate-300">
                               {conv.lastRole === 'assistant' ? 'AI:' : 'User:'}
                             </span>{' '}
-                            {conv.lastMessage}
+                            {stripMarkdownPreview(conv.lastMessage)}
                           </>
                         ) : (
                           conv.title || 'New Conversation'
@@ -684,10 +694,14 @@ const Conversations = () => {
                           </span>
                         </div>
 
-                        <div className="pl-9">
-                          <p className="text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
-                            {msg.content}
-                          </p>
+                        <div className="pl-9 min-w-0 overflow-hidden">
+                          {isAssistant ? (
+                            <MarkdownRenderer content={msg.content} />
+                          ) : (
+                            <p className="text-xs sm:text-[13px] text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed">
+                              {msg.content}
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
