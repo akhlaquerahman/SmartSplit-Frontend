@@ -23,6 +23,8 @@ import AdminGroups from '../admin/pages/Groups';
 import AdminGroupDetails from '../admin/pages/GroupDetails';
 import AdminExpenses from '../admin/pages/Expenses';
 import AdminSettlements from '../admin/pages/Settlements';
+import AdminTempSettlements from '../admin/pages/TempSettlements';
+import AdminTempSettlementDetails from '../admin/pages/TempSettlementDetails';
 import AdminChats from '../admin/pages/Chats';
 import AdminLogs from '../admin/pages/Logs';
 import AdminReport from '../admin/pages/AdminReport';
@@ -89,6 +91,8 @@ const AppRoutes = () => {
       <Route path="/admin/groups/:id" element={<AdminProtectedRoute><AdminGroupDetails /></AdminProtectedRoute>} />
       <Route path="/admin/expenses" element={<AdminProtectedRoute><AdminExpenses /></AdminProtectedRoute>} />
       <Route path="/admin/settlements" element={<AdminProtectedRoute><AdminSettlements /></AdminProtectedRoute>} />
+      <Route path="/admin/temp-settlements" element={<AdminProtectedRoute><AdminTempSettlements /></AdminProtectedRoute>} />
+      <Route path="/admin/temp-settlements/:id" element={<AdminProtectedRoute><AdminTempSettlementDetails /></AdminProtectedRoute>} />
       <Route path="/admin/chats" element={<AdminProtectedRoute><AdminChats /></AdminProtectedRoute>} />
       <Route path="/admin/logs" element={<AdminProtectedRoute><AdminLogs /></AdminProtectedRoute>} />
       <Route path="/admin/reports" element={<AdminProtectedRoute><AdminReport /></AdminProtectedRoute>} />

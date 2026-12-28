@@ -8,6 +8,7 @@ import {
   FolderOpen,
   Receipt,
   HandCoins,
+  Compass,
   Flag,
   Bell,
   FileText,
@@ -99,6 +100,7 @@ const AdminLayout = ({ children }) => {
         { path: '/admin/groups', icon: FolderOpen, label: 'Groups' },
         { path: '/admin/expenses', icon: Receipt, label: 'Expenses' },
         { path: '/admin/settlements', icon: HandCoins, label: 'Settlements' },
+        { path: '/admin/temp-settlements', icon: Compass, label: 'Temp Settlements' },
         { path: '/admin/chats', icon: MessageSquare, label: 'User Chats' },
       ]
     },

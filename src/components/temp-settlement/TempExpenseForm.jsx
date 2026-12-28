@@ -107,7 +107,7 @@ const TempExpenseForm = ({ members, editingExpense, onSaveExpense, onCancelEdit 
 
   return (
     <div className="bg-white dark:bg-[#16181d] rounded-2xl border border-slate-200 dark:border-slate-800/60 shadow-sm p-5">
-      <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div className="flex items-center justify-between gap-2 pr-8 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h2 className="text-base font-black text-slate-900 dark:text-white">
             {editingExpense ? 'Edit Trip Expense' : 'Add Trip Expense'}

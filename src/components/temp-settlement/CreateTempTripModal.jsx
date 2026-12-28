@@ -3,15 +3,28 @@ import { X, Plus, Trash2, Users, Compass } from 'lucide-react';
 
 const createMemberId = () => `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-const CreateTempTripModal = ({ isOpen, onClose, onSave, initialTrip = null, defaultUserName = '' }) => {
+const CreateTempTripModal = ({
+  isOpen,
+  onClose,
+  onSave,
+  initialTrip = null,
+  defaultUserName = '',
+  submitError = '',
+  isSaving = false
+}) => {
   const buildInitialMembers = () => {
     if (initialTrip?.members?.length >= 2) {
-      return initialTrip.members.map((m) => ({ ...m }));
+      return initialTrip.members.map((m) => ({
+        id: m.id,
+        name: m.name || '',
+        phone: m.phone || '',
+        email: m.email || ''
+      }));
     }
     return [
-      { id: createMemberId(), name: defaultUserName ? defaultUserName.split(' ')[0] : '' },
-      { id: createMemberId(), name: '' },
-      { id: createMemberId(), name: '' }
+      { id: createMemberId(), name: defaultUserName ? defaultUserName.split(' ')[0] : '', phone: '', email: '' },
+      { id: createMemberId(), name: '', phone: '', email: '' },
+      { id: createMemberId(), name: '', phone: '', email: '' }
     ];
   };
 
@@ -27,7 +40,9 @@ const CreateTempTripModal = ({ isOpen, onClose, onSave, initialTrip = null, defa
       if (targetCount > prev.length) {
         const extra = Array.from({ length: targetCount - prev.length }, () => ({
           id: createMemberId(),
-          name: ''
+          name: '',
+          phone: '',
+          email: ''
         }));
         return [...prev, ...extra];
       }
@@ -35,12 +50,12 @@ const CreateTempTripModal = ({ isOpen, onClose, onSave, initialTrip = null, defa
     });
   };
 
-  const handleMemberNameChange = (id, value) => {
-    setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, name: value } : m)));
+  const handleMemberFieldChange = (id, field, value) => {
+    setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, [field]: value } : m)));
   };
 
   const handleAddMemberRow = () => {
-    setMembers((prev) => [...prev, { id: createMemberId(), name: '' }]);
+    setMembers((prev) => [...prev, { id: createMemberId(), name: '', phone: '', email: '' }]);
   };
 
   const handleRemoveMemberRow = (id) => {
@@ -59,7 +74,12 @@ const CreateTempTripModal = ({ isOpen, onClose, onSave, initialTrip = null, defa
     }
 
     const cleanedMembers = members
-      .map((m) => ({ id: m.id, name: m.name.trim() }))
+      .map((m) => ({
+        id: m.id,
+        name: m.name.trim(),
+        phone: (m.phone || '').trim(),
+        email: (m.email || '').trim()
+      }))
       .filter((m) => m.name.length > 0);
 
     if (cleanedMembers.length < 2) {
@@ -170,37 +190,59 @@ const CreateTempTripModal = ({ isOpen, onClose, onSave, initialTrip = null, defa
               </button>
             </div>
 
-            <div className="max-h-56 overflow-y-auto space-y-2.5 pr-1">
+            <div className="max-h-64 overflow-y-auto thin-scrollbar space-y-2.5 pr-1">
               {members.map((member, index) => (
-                <div key={member.id} className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-black text-slate-500 flex items-center justify-center shrink-0">
-                    {index + 1}
-                  </span>
-                  <input
-                    type="text"
-                    value={member.name}
-                    onChange={(e) => handleMemberNameChange(member.id, e.target.value)}
-                    placeholder={`Member ${index + 1} name`}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white outline-none focus:border-primary-500"
-                  />
-                  {members.length > 2 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveMemberRow(member.id)}
-                      title="Remove member"
-                      className="p-2 rounded-xl text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
+                <div
+                  key={member.id}
+                  className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 h-6 rounded-full bg-slate-200/80 dark:bg-slate-800 text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                      {index + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={member.name}
+                      onChange={(e) => handleMemberFieldChange(member.id, 'name', e.target.value)}
+                      placeholder={`Member ${index + 1} name *`}
+                      className="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-primary-500"
+                    />
+                    {members.length > 2 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMemberRow(member.id)}
+                        title="Remove member"
+                        className="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-8">
+                    <input
+                      type="tel"
+                      value={member.phone || ''}
+                      onChange={(e) => handleMemberFieldChange(member.id, 'phone', e.target.value)}
+                      placeholder="WhatsApp no. (optional)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#16181d] border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-emerald-500"
+                    />
+                    <input
+                      type="email"
+                      value={member.email || ''}
+                      onChange={(e) => handleMemberFieldChange(member.id, 'email', e.target.value)}
+                      placeholder="Email (optional)"
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#16181d] border border-slate-200/80 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500"
+                    />
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {error && (
+          {(error || submitError) && (
             <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-600 dark:text-rose-400">
-              {error}
+              {error || submitError}
             </div>
           )}
 
@@ -208,15 +250,17 @@ const CreateTempTripModal = ({ isOpen, onClose, onSave, initialTrip = null, defa
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              disabled={isSaving}
+              className="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-primary-500/25 transition-all"
+              disabled={isSaving}
+              className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-primary-500/25 transition-all disabled:opacity-60"
             >
-              {initialTrip ? 'Save Trip Changes' : 'Start Trip'}
+              {isSaving ? 'Saving...' : initialTrip ? 'Save Trip Changes' : 'Start Trip'}
             </button>
           </div>
         </form>
