@@ -52,8 +52,13 @@ const PrintableReport = React.forwardRef(({ group }, ref) => {
     .filter(s => s.status === 'completed')
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-  const reportId = `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
-  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/verify/${reportId}`;
+  const reportId = group.reportId
+    ? String(group.reportId)
+    : `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${(group._id || '0000').slice(-4).toUpperCase()}`;
+  const origin = typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'https://smartsplitakhlaque.vercel.app';
+  const verificationUrl = `${origin}/report/${encodeURIComponent(reportId)}`;
 
   // Dynamic layout calculation based on total expenses count
   const expCount = allExpenses.length;

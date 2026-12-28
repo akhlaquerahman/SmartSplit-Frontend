@@ -7,6 +7,7 @@ import AIChatWidget from '../components/ai/AIChatWidget';
 import DevModeFAB from '../components/ai/debugger/DevModeFAB';
 import DebuggerDrawer from '../components/ai/debugger/DebuggerDrawer';
 import AppInstallActions from '../components/AppInstallActions';
+import GlobalReportSearch from '../components/GlobalReportSearch';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { 
   LayoutDashboard, 
@@ -299,6 +300,9 @@ const MainLayout = ({ children }) => {
             </div>
             
             <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
+              {/* Global Report ID Search */}
+              <GlobalReportSearch />
+
               {/* Enterprise Android APK & Desktop App One-Click Installers */}
               <AppInstallActions />
 

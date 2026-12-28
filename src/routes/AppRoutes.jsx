@@ -13,6 +13,7 @@ import GroupDetails from '../pages/GroupDetails';
 import Profile from '../pages/Profile';
 import Friends from '../pages/Friends';
 import TempSettlement from '../pages/TempSettlement';
+import PublicReportView from '../pages/PublicReportView';
 import MainLayout from '../layouts/MainLayout';
 
 // Admin imports
@@ -83,6 +84,8 @@ const AppRoutes = () => {
       <Route path="/temp-settlement" element={<ProtectedRoute><TempSettlement /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
       <Route path="/group/:id" element={<ProtectedRoute><GroupDetails /></ProtectedRoute>} />
+      <Route path="/report/:reportId" element={<PublicReportView />} />
+      <Route path="/report/verify/:reportId" element={<PublicReportView />} />
       
       {/* Admin Routes */}
       <Route path="/admin/dashboard" element={<AdminProtectedRoute><AdminDashboard /></AdminProtectedRoute>} />

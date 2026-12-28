@@ -163,7 +163,9 @@ const EnterpriseGroupReport = React.forwardRef(({
   onRespondSettlement,
   onOpenAddExpense,
   onOpenSettlement,
-  onDownloadPdf
+  onDownloadPdf,
+  readOnly = false,
+  publicReportId = null
 }, ref) => {
   if (!group) return null;
 
@@ -222,14 +224,21 @@ const EnterpriseGroupReport = React.forwardRef(({
     }
   };
 
-  // Report identifier
+  // Persistent short 6-digit report identifier
   const reportId = useMemo(() => {
+    if (group.reportId) return String(group.reportId);
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const hash = (group._id || '0000').slice(-4).toUpperCase();
     return `SSR-${dateStr}-${hash}`;
-  }, [group._id]);
+  }, [group.reportId, group._id]);
 
-  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/verify/${reportId}`;
+  const verificationUrl = useMemo(() => {
+    const base =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://smartsplitakhlaque.vercel.app';
+    return `${base}/report/${encodeURIComponent(reportId)}`;
+  }, [reportId]);
 
   // Current user's balance
   const currentMemberRecord = useMemo(() => {
@@ -443,6 +452,11 @@ const EnterpriseGroupReport = React.forwardRef(({
 
   // Fetch expense edit history
   const loadExpenseHistory = async (expenseId) => {
+    if (readOnly) {
+      setExpenseHistoryList([]);
+      setLoadingHistory(false);
+      return;
+    }
     setLoadingHistory(true);
     try {
       const history = await useGroupStore.getState().fetchExpenseEditHistory(expenseId);
@@ -608,15 +622,25 @@ const EnterpriseGroupReport = React.forwardRef(({
 
           {/* 2. METADATA BAR - ALWAYS HORIZONTAL ROW */}
           <div className="flex flex-row justify-between items-center bg-slate-50 dark:bg-slate-900/60 rounded-lg sm:rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 sm:p-3.5 md:p-4 my-2.5 sm:my-4 md:my-6 text-[8px] sm:text-xs gap-1.5 sm:gap-4 overflow-x-auto">
-            <div className="flex flex-row items-center gap-2 sm:gap-6 shrink-0">
-              <p className="truncate max-w-[120px] sm:max-w-none">
+            <div className="flex flex-row items-center gap-2 sm:gap-5 shrink-0">
+              <p className="truncate max-w-[115px] sm:max-w-none">
                 <span className="text-slate-400 font-semibold">Group:</span>{' '}
                 <span className="text-slate-900 dark:text-white font-bold ml-0.5 sm:ml-1">{group.name}</span>
               </p>
-              <p className="hidden xs:inline-block">
-                <span className="text-slate-400 font-semibold">Report ID:</span>{' '}
-                <span className="text-slate-900 dark:text-white font-mono font-bold ml-0.5 sm:ml-1 text-[7px] sm:text-xs">{reportId}</span>
-              </p>
+              <button
+                type="button"
+                onClick={() => handleCopyText(reportId, 'reportId')}
+                className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-primary-50 dark:bg-primary-950/50 border border-primary-200 dark:border-primary-800/70 text-primary-700 dark:text-primary-300 font-mono font-black text-[8px] sm:text-xs cursor-pointer hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors shrink-0"
+                title="Click to copy Report ID"
+              >
+                <span className="text-primary-500 font-sans font-bold uppercase text-[7px] sm:text-[9px]">ID:</span>
+                <span>{reportId}</span>
+                {copiedField === 'reportId' ? (
+                  <Check size={10} className="text-emerald-600 sm:w-3 sm:h-3" />
+                ) : (
+                  <Copy size={10} className="opacity-70 sm:w-3 sm:h-3" />
+                )}
+              </button>
             </div>
             <div className="flex items-center gap-2 sm:gap-4 shrink-0 text-[8px] sm:text-xs">
               {group?.createdAt && (
@@ -702,7 +726,7 @@ const EnterpriseGroupReport = React.forwardRef(({
                 </div>
               </div>
 
-              {currentBalance < 0 && (
+              {!readOnly && currentBalance < 0 && (
                 <button
                   type="button"
                   data-hide-on-export="true"
@@ -843,14 +867,16 @@ const EnterpriseGroupReport = React.forwardRef(({
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                data-hide-on-export="true"
-                onClick={onOpenSettlement}
-                className="text-[9px] sm:text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 flex items-center gap-1 hover:underline cursor-pointer"
-              >
-                <Plus size={12} className="sm:w-3.5 sm:h-3.5" /> New Settlement
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  data-hide-on-export="true"
+                  onClick={onOpenSettlement}
+                  className="text-[9px] sm:text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 flex items-center gap-1 hover:underline cursor-pointer"
+                >
+                  <Plus size={12} className="sm:w-3.5 sm:h-3.5" /> New Settlement
+                </button>
+              )}
             </div>
 
             {/* A. Pending Settlement Requests */}
@@ -868,8 +894,8 @@ const EnterpriseGroupReport = React.forwardRef(({
                     const isReceiver = receiverIdStr === currentUserIdStr;
                     const isPayer = payerIdStr === currentUserIdStr;
                     const isUserAdmin = isAdmin || currentUser?.role === 'admin';
-                    const canRespond = isReceiver || isUserAdmin;
-                    const canCancel = isPayer;
+                    const canRespond = !readOnly && (isReceiver || isUserAdmin);
+                    const canCancel = !readOnly && isPayer;
                     const isProcessing = respondingId === s._id;
 
                     const payerName = s.payerId?.name || 'User';
@@ -1021,14 +1047,16 @@ const EnterpriseGroupReport = React.forwardRef(({
                   {filteredExpenses.length} of {expenses.length}
                 </span>
               </div>
-              <button
-                type="button"
-                data-hide-on-export="true"
-                onClick={onOpenAddExpense}
-                className="text-[9px] sm:text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 flex items-center gap-1 hover:underline cursor-pointer shrink-0"
-              >
-                <Plus size={12} className="sm:w-3.5 sm:h-3.5" /> Add New Expense
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  data-hide-on-export="true"
+                  onClick={onOpenAddExpense}
+                  className="text-[9px] sm:text-xs font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 flex items-center gap-1 hover:underline cursor-pointer shrink-0"
+                >
+                  <Plus size={12} className="sm:w-3.5 sm:h-3.5" /> Add New Expense
+                </button>
+              )}
             </div>
 
             {/* Single-Line Filter and Search Bar */}
@@ -1212,9 +1240,10 @@ const EnterpriseGroupReport = React.forwardRef(({
                   const currentUserIdStr = (currentUser?._id || '').toString();
 
                   const canManage =
-                    isAdmin ||
-                    paidByIdStr === currentUserIdStr ||
-                    addedByIdStr === currentUserIdStr;
+                    !readOnly &&
+                    (isAdmin ||
+                      paidByIdStr === currentUserIdStr ||
+                      addedByIdStr === currentUserIdStr);
 
                   const hasBeenEdited = isExpenseEdited(expense);
 
@@ -1422,6 +1451,7 @@ const EnterpriseGroupReport = React.forwardRef(({
         summary={summary}
         totalSettledAmount={totalSettledAmount}
         currentUser={currentUser}
+        publicReportId={readOnly ? (publicReportId || reportId) : null}
       />
 
       {/* ========================================================================= */}
@@ -1800,7 +1830,7 @@ const EnterpriseGroupReport = React.forwardRef(({
               {/* Modal Footer Actions */}
               <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111318] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  {(isAdmin || (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() === (currentUser?._id || '').toString() || (selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() === (currentUser?._id || '').toString()) && (
+                  {!readOnly && (isAdmin || (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() === (currentUser?._id || '').toString() || (selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() === (currentUser?._id || '').toString()) && (
                     <>
                       <button
                         type="button"
@@ -1993,7 +2023,7 @@ const EnterpriseGroupReport = React.forwardRef(({
               {/* Settlement Actions */}
               <div className="p-4 px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2">
-                  {selectedSettlement.status === 'pending' && (() => {
+                  {!readOnly && selectedSettlement.status === 'pending' && (() => {
                     const receiverIdStr = (selectedSettlement.receiverId?._id || selectedSettlement.receiverId || '').toString();
                     const isReceiver = receiverIdStr === (currentUser?._id || '').toString();
                     const isUserAdmin = isAdmin || currentUser?.role === 'admin';

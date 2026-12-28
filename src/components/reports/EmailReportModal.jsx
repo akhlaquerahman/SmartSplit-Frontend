@@ -21,7 +21,8 @@ const EmailReportModal = ({
   expenses = [],
   settlements = [],
   summary = {},
-  currentUser
+  currentUser,
+  publicReportId = null
 }) => {
   const members = group?.members || [];
   const groupName = group?.name || 'Group';
@@ -67,8 +68,12 @@ const EmailReportModal = ({
         ? rawDataUri.slice(rawDataUri.indexOf('base64,') + 7)
         : rawDataUri;
 
-      // 2. Send via Backend API
-      const response = await api.post(`/groups/${group._id}/send-report-email`, {
+      // 2. Send via Backend API (public report endpoint when viewing read-only by report ID)
+      const endpoint = publicReportId
+        ? `/groups/report/${encodeURIComponent(publicReportId)}/send-email`
+        : `/groups/${group._id}/send-report-email`;
+
+      const response = await api.post(endpoint, {
         recipientEmail: recipientEmail.trim(),
         subject: subject.trim(),
         note: note.trim(),

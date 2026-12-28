@@ -17,7 +17,9 @@ export const exportGroupToExcel = (group, expenses = [], settlements = [], summa
   const pendingDues = Number(summary?.totalOwed || 0);
   const members = group.members || [];
   const memberList = summary?.memberBalances || [];
-  const reportId = `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${(group._id || '').slice(-4).toUpperCase()}`;
+  const reportId = group.reportId
+    ? String(group.reportId)
+    : `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${(group._id || '').slice(-4).toUpperCase()}`;
 
   const wb = XLSX.utils.book_new();
 
@@ -156,7 +158,9 @@ export const generateGroupReportPdf = (group, expenses = [], settlements = [], s
     .reduce((sum, s) => sum + Number(s.amount || 0), 0);
   const pendingDues = Number(summary?.totalOwed || 0);
   const totalMembers = group?.members?.length || 0;
-  const reportId = `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${(group?._id || '').slice(-4).toUpperCase()}`;
+  const reportId = group?.reportId
+    ? String(group.reportId)
+    : `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${(group?._id || '').slice(-4).toUpperCase()}`;
 
   // 1. Top Decorative Brand Bar
   doc.setFillColor(37, 99, 235); // #2563eb

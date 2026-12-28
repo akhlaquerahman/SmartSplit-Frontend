@@ -88,7 +88,8 @@ const WhatsAppReportModal = ({
   group,
   summary = {},
   totalSettledAmount = 0,
-  currentUser = null
+  currentUser = null,
+  publicReportId = null
 }) => {
   const navigate = useNavigate();
   const members = group?.members || [];
@@ -207,7 +208,11 @@ const WhatsAppReportModal = ({
     setStatusMessage(null);
 
     try {
-      const response = await api.post(`/groups/${group._id}/send-report-whatsapp`, {
+      const endpoint = publicReportId
+        ? `/groups/report/${encodeURIComponent(publicReportId)}/send-whatsapp`
+        : `/groups/${group._id}/send-report-whatsapp`;
+
+      const response = await api.post(endpoint, {
         phoneNumber: phoneNumber.trim(),
         countryCode,
         note: note.trim(),
@@ -508,7 +513,9 @@ const WhatsAppReportModal = ({
                     Live Group Link
                   </p>
                   <p className="text-[10px] font-mono text-primary-600 dark:text-primary-400 break-all">
-                    https://smartsplitakhlaque.vercel.app/group/{group._id}
+                    {publicReportId
+                      ? `https://smartsplitakhlaque.vercel.app/report/${publicReportId}`
+                      : `https://smartsplitakhlaque.vercel.app/group/${group._id}`}
                   </p>
                 </div>
               </div>

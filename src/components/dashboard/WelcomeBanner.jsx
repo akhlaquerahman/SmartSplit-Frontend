@@ -1,10 +1,8 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, Compass } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 const WelcomeBanner = ({ user, stats }) => {
-  const navigate = useNavigate();
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour >= 4 && hour < 12) return 'Good Morning';
@@ -14,50 +12,43 @@ const WelcomeBanner = ({ user, stats }) => {
   };
 
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-6 mb-8">
-      <div>
-        <motion.h1 
-          initial={{ opacity: 0, y: -10 }}
+    <div className="flex items-center justify-between gap-3 sm:gap-6 mb-5 sm:mb-7">
+      <div className="min-w-0">
+        <motion.div
+          initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight mb-2"
         >
-          {getGreeting()}, {user?.name?.split(' ')[0] || 'User'} 👋
-        </motion.h1>
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.1 }}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-slate-500 font-medium"
-        >
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-500"></span> You have {stats?.pendingSettlements || 0} pending settlements.</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-green-500"></span> You are owed ₹{(stats?.owed || 0).toFixed(2)}.</span>
-          {stats?.monthlySavings > 0 && <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500"></span> Saved ₹{(stats?.monthlySavings || 0).toFixed(2)} this month.</span>}
+          {/* Mobile: crisp two-line greeting so long names never truncate */}
+          <div className="sm:hidden leading-tight">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              {getGreeting()}
+            </p>
+            <h1 className="text-[22px] font-black tracking-tight text-slate-900 dark:text-white leading-tight break-words">
+              {user?.name?.split(' ')[0] || 'User'} <span className="inline-block">👋</span>
+            </h1>
+          </div>
+
+          {/* Tablet / Desktop: single-line greeting */}
+          <h1 className="hidden sm:block text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+            {getGreeting()}, {user?.name?.split(' ')[0] || 'User'} <span className="inline-block">👋</span>
+          </h1>
         </motion.div>
       </div>
-      <motion.div 
+
+      <motion.button
+        type="button"
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ delay: 0.2 }}
-        className="w-full sm:w-auto mt-2 sm:mt-0 flex flex-wrap items-center gap-3"
+        transition={{ delay: 0.12 }}
+        onClick={stats.onCreateGroup}
+        className="shrink-0 inline-flex items-center justify-center gap-1.5 sm:gap-2.5 h-10 sm:h-12 px-3.5 sm:px-5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-primary-600 to-indigo-600 hover:from-primary-700 hover:to-indigo-700 text-white shadow-md shadow-primary-600/20 hover:shadow-lg hover:shadow-primary-600/25 active:scale-[0.97] transition-all cursor-pointer group"
       >
-        <button
-          type="button"
-          onClick={() => navigate('/temp-settlement?new=1')}
-          className="flex-1 sm:flex-none flex items-center justify-center gap-2.5 bg-white dark:bg-[#16181d] p-3 sm:px-4 rounded-xl sm:rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors text-slate-700 dark:text-slate-300 group"
-        >
-          <div className="bg-emerald-50 dark:bg-emerald-500/10 p-2 rounded-lg text-emerald-600 dark:text-emerald-400">
-            <Compass size={18} className="group-hover:scale-110 transition-transform" />
-          </div>
-          <span className="text-sm font-bold uppercase tracking-wider whitespace-nowrap">Temp Settlement</span>
-        </button>
-
-        <button onClick={stats.onCreateGroup} className="flex-1 sm:flex-none flex items-center justify-center gap-3 bg-white dark:bg-[#16181d] p-3 sm:px-4 rounded-xl sm:rounded-2xl shadow-sm border dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors text-slate-700 dark:text-slate-300 group">
-          <div className="bg-primary-50 dark:bg-primary-500/10 p-2 rounded-lg text-primary-600 dark:text-primary-400">
-             <Plus size={20} className="group-hover:scale-110 transition-transform" />
-          </div>
-          <span className="text-sm font-bold uppercase tracking-wider whitespace-nowrap">Create Group</span>
-        </button>
-      </motion.div>
+        <Plus size={16} strokeWidth={2.75} className="sm:w-[18px] sm:h-[18px] group-hover:rotate-90 transition-transform duration-200" />
+        <span className="text-xs sm:text-sm font-extrabold tracking-wide whitespace-nowrap">
+          <span className="sm:hidden">New Group</span>
+          <span className="hidden sm:inline">Create Group</span>
+        </span>
+      </motion.button>
     </div>
   );
 };
