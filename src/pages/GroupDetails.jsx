@@ -4,7 +4,6 @@ import { io } from 'socket.io-client';
 import useGroupStore from '../store/useGroupStore';
 import useAuthStore from '../store/useAuthStore';
 import api from '../utils/api';
-import { Plus, ChevronLeft, Receipt, HandCoins, UserPlus, Users, Info, Image, X, UploadCloud, QrCode, MessageCircle, Edit2, Trash2, History, Calendar, AlertTriangle, FileText, Download, Printer, FileSpreadsheet, Mail } from 'lucide-react';
 import { useReactToPrint } from 'react-to-print';
 import ChatDrawer from '../components/ChatDrawer';
 import ProofViewer from '../components/ProofViewer';
@@ -12,6 +11,10 @@ import PrintableReport from '../components/reports/PrintableReport';
 import EnterpriseGroupReport, { WhatsAppIcon } from '../components/reports/EnterpriseGroupReport';
 import EmailReportModal from '../components/reports/EmailReportModal';
 import { exportGroupToExcel } from '../utils/reportExportUtils';
+import { getAutoSettlementSuggestion, computeOptimalTransfers } from '../utils/settlementCalculator';
+import EnterpriseMemberSelect from '../components/ui/EnterpriseMemberSelect';
+import EnterpriseSelect from '../components/ui/EnterpriseSelect';
+import { Plus, ChevronLeft, Receipt, HandCoins, UserPlus, Users, Info, Image, X, UploadCloud, QrCode, MessageCircle, Edit2, Trash2, History, Calendar, AlertTriangle, FileText, Download, Printer, FileSpreadsheet, Mail, ArrowRight, ArrowLeftRight, Sparkles, CheckCircle2 } from 'lucide-react';
 import GroupPaymentsTab from '../components/GroupPaymentsTab';
 import GroupSettlementsTab from '../components/GroupSettlementsTab';
 import GroupMembersTab from '../components/GroupMembersTab';
@@ -171,6 +174,52 @@ const GroupDetails = () => {
 
   const [isSubmittingSettlement, setIsSubmittingSettlement] = useState(false);
   const [processingSettlementId, setProcessingSettlementId] = useState(null);
+  const [isAmountAutoFilled, setIsAmountAutoFilled] = useState(false);
+
+  const optimalSettlementTransfers = useMemo(
+    () => computeOptimalTransfers(activeGroup?.summary?.memberBalances || []),
+    [activeGroup?.summary?.memberBalances]
+  );
+
+  const settlementSuggestion = useMemo(
+    () =>
+      getAutoSettlementSuggestion({
+        memberBalances: activeGroup?.summary?.memberBalances || [],
+        expenses: expenses || [],
+        settlements: settlements || [],
+        payerId: settlementForm.payerId,
+        receiverId: settlementForm.receiverId
+      }),
+    [activeGroup?.summary?.memberBalances, expenses, settlements, settlementForm.payerId, settlementForm.receiverId]
+  );
+
+  const applySuggestedAmountForPair = (nextPayerId, nextReceiverId, extra = {}) => {
+    const suggestion = getAutoSettlementSuggestion({
+      memberBalances: activeGroup?.summary?.memberBalances || [],
+      expenses: expenses || [],
+      settlements: settlements || [],
+      payerId: nextPayerId,
+      receiverId: nextReceiverId
+    });
+
+    const autoVal =
+      suggestion.suggestedAmount > 0
+        ? (suggestion.pendingRequestAmount > 0 && suggestion.remainingAfterPending > 0
+            ? suggestion.remainingAfterPending
+            : suggestion.suggestedAmount
+          ).toFixed(2)
+        : '';
+
+    setSettlementForm((prev) => ({
+      ...prev,
+      payerId: nextPayerId,
+      receiverId: nextReceiverId,
+      amount: autoVal,
+      ...extra
+    }));
+    setIsAmountAutoFilled(Boolean(autoVal));
+    setSettlementError('');
+  };
 
   const handleScreenshotUpload = (event) => {
     const file = event.target.files?.[0];
@@ -290,13 +339,36 @@ const GroupDetails = () => {
         payerId: currentUser?._id || '',
         receiverId: ids.find((userId) => userId !== currentUser?._id) || ids[0] || ''
       }));
+      const currentId = currentUser?._id?.toString();
+      const defaultPaidBy =
+        (currentId && ids.find((userId) => userId?.toString() === currentId)) ||
+        ids[0] ||
+        '';
       setExpenseForm((prev) => ({
         ...prev,
-        paidBy: '',
-        receipt: ''
+        paidBy: defaultPaidBy,
+        receipt: '',
+        paymentMethod: prev.paymentMethod === 'CASH' ? 'CASH' : 'UPI'
       }));
     }
   }, [activeGroup, currentUser]);
+
+  useEffect(() => {
+    if (!showExpenseModal || !activeGroup) return;
+    const ids = (activeGroup.members || [])
+      .map((member) => member.user?._id || member.user)
+      .filter(Boolean);
+    const currentId = currentUser?._id?.toString();
+    const defaultPaidBy =
+      (currentId && ids.find((userId) => userId?.toString() === currentId)) ||
+      ids[0] ||
+      '';
+    setExpenseForm((prev) => ({
+      ...prev,
+      paidBy: prev.paidBy || defaultPaidBy,
+      paymentMethod: prev.paymentMethod === 'CASH' ? 'CASH' : 'UPI'
+    }));
+  }, [showExpenseModal, activeGroup, currentUser]);
 
   const memberSummaries = useMemo(() => {
     if (!activeGroup?.members || !activeGroup?.summary?.memberBalances) return [];
@@ -539,12 +611,20 @@ const GroupDetails = () => {
 
     if (success) {
       setShowExpenseModal(false);
+      const memberIds = (activeGroup.members || [])
+        .map((member) => member.user?._id || member.user)
+        .filter(Boolean);
+      const currentId = currentUser?._id?.toString();
+      const defaultPaidBy =
+        (currentId && memberIds.find((userId) => userId?.toString() === currentId)) ||
+        memberIds[0] ||
+        '';
       setExpenseForm({ 
         description: '', 
         amount: '', 
         category: 'General', 
         splitType: 'equal', 
-        paidBy: '',
+        paidBy: defaultPaidBy,
         receipt: '',
         paymentMethod: 'UPI'
       });
@@ -870,9 +950,21 @@ const GroupDetails = () => {
   };
 
   useEffect(() => {
-    if (showSettlementModal) {
+    if (showSettlementModal && activeGroup) {
       setSettlementError('');
+      // Pre-select the best pending transfer (prefer one involving current user) and auto-fill amount
+      const myTransfer = optimalSettlementTransfers.find(
+        (t) => t.fromId === currentUser?._id || t.toId === currentUser?._id
+      );
+      const bestTransfer = myTransfer || optimalSettlementTransfers[0];
+
+      if (bestTransfer) {
+        applySuggestedAmountForPair(bestTransfer.fromId, bestTransfer.toId);
+      } else if (settlementForm.payerId && settlementForm.receiverId && settlementForm.payerId !== settlementForm.receiverId) {
+        applySuggestedAmountForPair(settlementForm.payerId, settlementForm.receiverId);
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSettlementModal]);
 
   useEffect(() => {
@@ -1165,213 +1257,398 @@ const GroupDetails = () => {
 
       <AnimatePresence>
         {showExpenseModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 px-4 py-8 backdrop-blur-sm">
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4"
+            onClick={() => setShowExpenseModal(false)}
+          >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              className="bg-white dark:bg-slate-900 p-6 rounded-3xl w-full max-w-xl shadow-2xl max-h-[calc(100vh-4rem)] overflow-hidden mx-auto"
+              initial={{ scale: 0.96, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 10 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl w-full max-w-xl shadow-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] flex flex-col overflow-hidden"
             >
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold">Add New Expense</h2>
-                <button type="button" onClick={() => setShowExpenseModal(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors">
-                  <X size={20} className="text-slate-500" />
+              {/* Fixed Clean Header */}
+              <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#111318]">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-primary-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Receipt size={18} strokeWidth={2.5} />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight truncate">
+                      Add New Expense
+                    </h2>
+                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+                      Split equally or customize exact shares per member.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExpenseModal(false)}
+                  aria-label="Close modal"
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors shrink-0"
+                >
+                  <X size={18} />
                 </button>
               </div>
-              <form onSubmit={handleAddExpense} className="space-y-4 overflow-y-auto pr-1 max-h-[calc(100vh-14rem)]">
-                <div>
-                  <label className="block text-sm font-medium mb-1 flex items-center gap-1">
-                    Description <Info size={14} className="text-slate-300" />
-                  </label>
-                  <input
-                    type="text"
-                    value={expenseForm.description}
-                    onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
-                    className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                    placeholder="e.g. Pizza Night"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">Paid By</label>
-                  <select
-                    value={expenseForm.paidBy}
-                    onChange={(e) => setExpenseForm({ ...expenseForm, paidBy: e.target.value })}
-                    className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                    required
-                  >
-                    <option value="" disabled>Select who paid</option>
-                    {activeGroup.members.map((member) => (
-                      <option key={member.user._id} value={member.user._id}>
-                        {member.user.name} {member.user._id === currentUser?._id ? '(You)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Amount</label>
+
+              {/* Scrollable Form Body */}
+              <form id="add-expense-form" onSubmit={handleAddExpense} className="flex-1 overflow-y-auto thin-scrollbar px-4 sm:px-6 py-4 space-y-3.5">
+                {/* Description + Category */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-7">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Description *
+                    </label>
                     <input
-                      type="number"
-                      step="0.01"
-                      value={expenseForm.amount}
-                      onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
-                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                      placeholder="0.00"
+                      type="text"
+                      value={expenseForm.description}
+                      onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })}
+                      className="w-full px-3.5 py-2.5 min-h-[44px] bg-slate-50 dark:bg-[#0f1115] rounded-xl outline-none border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:border-primary-500"
+                      placeholder="e.g. Pizza Night, Cab, Groceries"
                       required
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Split type</label>
-                    <select
-                      value={expenseForm.splitType}
-                      onChange={(e) => setExpenseForm({ ...expenseForm, splitType: e.target.value })}
-                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                    >
-                      <option value="equal">Equal</option>
-                      <option value="unequal">Custom</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Payment Method</label>
-                    <select
-                      value={expenseForm.paymentMethod}
-                      onChange={(e) => setExpenseForm({ ...expenseForm, paymentMethod: e.target.value })}
-                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                    >
-                      <option value="UPI">UPI</option>
-                      <option value="CASH">Cash</option>
-                      <option value="CARD">Card</option>
-                      <option value="BANK_TRANSFER">Bank Transfer</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">Category</label>
-                    <select
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Category
+                    </label>
+                    <EnterpriseSelect
                       value={expenseForm.category}
-                      onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
-                      className="w-full p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl outline-none border focus:border-primary-500"
-                    >
-                      <option value="General">General</option>
-                      <option value="Food">Food</option>
-                      <option value="Travel">Travel</option>
-                      <option value="Shopping">Shopping</option>
-                      <option value="Bills">Bills</option>
-                      <option value="Entertainment">Entertainment</option>
-                      <option value="Medical">Medical</option>
-                    </select>
+                      onChange={(val) => setExpenseForm({ ...expenseForm, category: val })}
+                      options={['General', 'Food', 'Travel', 'Shopping', 'Bills', 'Entertainment', 'Medical']}
+                    />
                   </div>
                 </div>
-                
-                <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-center hover:border-primary-500 transition-colors relative overflow-hidden group">
+
+                {/* Paid By (Custom Enterprise Member Select) */}
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Paid By *
+                  </label>
+                  <EnterpriseMemberSelect
+                    options={activeGroup.members
+                      .map((member) => ({
+                        id: member.user?._id,
+                        name: member.user?.name || 'Member',
+                        avatar: member.user?.avatar || ''
+                      }))
+                      .filter((opt) => opt.id)}
+                    value={expenseForm.paidBy}
+                    onChange={(uid) => setExpenseForm({ ...expenseForm, paidBy: uid })}
+                    placeholder="Select who paid"
+                    currentUserId={currentUser?._id}
+                    balancesMap={(activeGroup?.summary?.memberBalances || []).reduce((acc, rec) => {
+                      const uid = (rec.user?._id || rec.user || '').toString();
+                      if (uid) acc[uid] = Number(rec.netBalance || 0);
+                      return acc;
+                    }, {})}
+                  />
+                </div>
+
+                {/* Amount + Split Type Segmented Toggle */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-7">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Amount *
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm pointer-events-none">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        value={expenseForm.amount}
+                        onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
+                        className="w-full pl-8 pr-3 py-2.5 min-h-[44px] bg-slate-50 dark:bg-[#0f1115] rounded-xl outline-none border border-slate-200 dark:border-slate-700 font-black font-mono text-base text-slate-900 dark:text-white focus:border-primary-500"
+                        placeholder="0.00"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Split Type
+                    </label>
+                    <div className="grid grid-cols-2 gap-1 p-1 h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0f1115]">
+                      {[
+                        { value: 'equal', label: 'Equal' },
+                        { value: 'unequal', label: 'Custom' }
+                      ].map((opt) => {
+                        const active = expenseForm.splitType === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setExpenseForm({ ...expenseForm, splitType: opt.value })}
+                            className={cn(
+                              'rounded-lg text-xs font-black uppercase tracking-wider transition-all',
+                              active
+                                ? 'bg-primary-600 text-white shadow-xs'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Payment Method Segmented Bar */}
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Payment Method
+                  </label>
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0f1115]">
+                    {[
+                      { value: 'UPI', label: 'UPI' },
+                      { value: 'CASH', label: 'Cash' }
+                    ].map((opt) => {
+                      const active = expenseForm.paymentMethod === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setExpenseForm({ ...expenseForm, paymentMethod: opt.value })}
+                          className={cn(
+                            'py-2 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all',
+                            active
+                              ? 'bg-primary-600 text-white shadow-xs'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Participants (Sleek Pill Selector) */}
+                <div className="rounded-2xl bg-slate-50 dark:bg-[#0f1115] p-3 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        Participants
+                      </p>
+                      <p className="text-[10.5px] text-slate-400">
+                        {selectedParticipants.length} of {activeGroup.members.length} selected
+                        {expenseForm.splitType === 'equal' &&
+                          selectedParticipants.length > 0 &&
+                          Number(expenseForm.amount) > 0 &&
+                          ` • ₹${(Number(expenseForm.amount) / selectedParticipants.length).toFixed(2)} each`}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedParticipants(activeGroup.members.map((m) => m.user._id))}
+                        className="text-primary-600 dark:text-primary-400 hover:underline"
+                      >
+                        All
+                      </button>
+                      <span className="text-slate-300 dark:text-slate-700">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedParticipants([])}
+                        className="text-slate-500 hover:text-rose-500"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeGroup.members.map((member) => {
+                      const uid = member.user._id;
+                      const checked = selectedParticipants.includes(uid);
+                      return (
+                        <button
+                          key={uid}
+                          type="button"
+                          onClick={() => handleToggleParticipant(uid)}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-bold border transition-all',
+                            checked
+                              ? 'bg-primary-50 dark:bg-primary-500/15 border-primary-500 text-primary-700 dark:text-primary-300'
+                              : 'bg-white dark:bg-[#16181d] border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300'
+                          )}
+                        >
+                          {member.user.avatar ? (
+                            <img src={member.user.avatar} alt={member.user.name} className="w-5 h-5 rounded-full object-cover" />
+                          ) : (
+                            <span className="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-700 text-[9px] font-black flex items-center justify-center">
+                              {(member.user.name || 'U')[0]}
+                            </span>
+                          )}
+                          <span className="truncate max-w-[120px]">{member.user.name}</span>
+                          {checked && <CheckCircle2 size={12} className="text-primary-600 dark:text-primary-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Custom Shares */}
+                {expenseForm.splitType === 'unequal' && (() => {
+                  const totalAmt = Number(expenseForm.amount) || 0;
+                  const enteredSum = activeGroup.members
+                    .filter((m) => selectedParticipants.includes(m.user._id))
+                    .reduce((sum, m) => sum + (Number(customShares[m.user._id]) || 0), 0);
+                  const isMatch = Math.abs(enteredSum - totalAmt) <= 0.05;
+                  return (
+                    <div className="rounded-2xl bg-slate-50 dark:bg-[#0f1115] p-3 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                          Custom Shares
+                        </p>
+                        <span
+                          className={cn(
+                            'text-[10px] font-mono font-black px-2 py-0.5 rounded-full',
+                            isMatch
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          )}
+                        >
+                          ₹{enteredSum.toFixed(2)} / ₹{totalAmt.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {activeGroup.members
+                          .filter((member) => selectedParticipants.includes(member.user._id))
+                          .map((member) => (
+                            <div
+                              key={member.user._id}
+                              className="flex items-center justify-between gap-2 bg-white dark:bg-[#16181d] px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                {member.user.avatar && (
+                                  <img src={member.user.avatar} alt="" className="w-6 h-6 rounded-full object-cover shrink-0" />
+                                )}
+                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                                  {member.user.name}
+                                </span>
+                              </div>
+                              <div className="relative w-24 shrink-0">
+                                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">₹</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  value={customShares[member.user._id] ?? ''}
+                                  onChange={(e) => updateCustomShare(member.user._id, e.target.value)}
+                                  className="w-full pl-5 pr-2 py-1 bg-slate-50 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 focus:border-primary-500 outline-none text-right text-xs font-mono font-bold"
+                                  placeholder="0.00"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Compact Payment Proof Upload */}
+                <div className="border border-dashed border-slate-300 dark:border-slate-700 hover:border-primary-500 rounded-2xl p-3 relative overflow-hidden group transition-colors bg-slate-50/50 dark:bg-[#0f1115]">
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handleReceiptUpload}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
-                  <div className="flex flex-col items-center justify-center pointer-events-none">
-                    {expenseForm.receipt ? (
-                      <>
-                        <div className="relative w-16 h-16 rounded-xl overflow-hidden mb-2 border">
-                          <img src={expenseForm.receipt} alt="Receipt preview" className="w-full h-full object-cover" />
+                  {expenseForm.receipt ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
+                        <img src={expenseForm.receipt} alt="Receipt preview" className="w-10 h-10 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-primary-600 dark:text-primary-400 truncate">Payment proof attached</p>
+                          <p className="text-[10.5px] text-slate-400">Click to replace</p>
                         </div>
-                        <p className="text-sm font-semibold text-primary-600">Proof attached</p>
-                        <p className="text-xs text-slate-500 mt-1">Click to change</p>
-                      </>
-                    ) : (
-                      <>
-                        <div className="w-12 h-12 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mb-2 group-hover:bg-primary-50 dark:group-hover:bg-primary-900/30 transition-colors">
-                          <UploadCloud size={24} className="text-slate-400 group-hover:text-primary-500" />
-                        </div>
-                        <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Upload payment proof</p>
-                        <p className="text-xs text-slate-500 mt-1">Optional (Image max 5MB)</p>
-                      </>
-                    )}
-                  </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setExpenseForm((prev) => ({ ...prev, receipt: '' }));
+                        }}
+                        className="relative z-20 p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                        title="Remove proof"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center gap-2.5 pointer-events-none py-0.5">
+                      <div className="w-8 h-8 rounded-full bg-primary-50 dark:bg-primary-500/15 text-primary-500 flex items-center justify-center shrink-0">
+                        <UploadCloud size={16} />
+                      </div>
+                      <div className="text-left">
+                        <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Upload payment proof</p>
+                        <p className="text-[10.5px] text-slate-400">Optional • Image up to 5MB</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <div className="rounded-3xl bg-slate-50 dark:bg-slate-950 p-4 border">
-                  <p className="text-sm font-semibold mb-3">Participants</p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {activeGroup.members.map((member) => {
-                      const checked = selectedParticipants.includes(member.user._id);
-                      return (
-                        <label key={member.user._id} className="flex items-center gap-3 p-3 rounded-2xl border cursor-pointer hover:border-primary-500">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => handleToggleParticipant(member.user._id)}
-                            className="h-4 w-4 accent-primary-600"
-                          />
-                          <span className="text-sm font-medium">{member.user.name}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {expenseForm.splitType === 'unequal' && (
-                  <div className="rounded-3xl bg-slate-50 dark:bg-slate-950 p-4 border">
-                    <p className="text-sm font-semibold mb-3">Custom share amounts</p>
-                    <div className="space-y-3">
-                      {activeGroup.members
-                        .filter((member) => selectedParticipants.includes(member.user._id))
-                        .map((member) => (
-                          <div key={member.user._id} className="flex items-center gap-3">
-                            <img src={member.user.avatar} className="w-10 h-10 rounded-full" />
-                            <div className="flex-1">
-                              <p className="text-sm font-semibold">{member.user.name}</p>
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                value={customShares[member.user._id] ?? ''}
-                                onChange={(e) => updateCustomShare(member.user._id, e.target.value)}
-                                className="w-full p-3 bg-white dark:bg-slate-900 rounded-2xl border focus:border-primary-500 outline-none"
-                                placeholder="Share amount"
-                              />
-                            </div>
-                          </div>
-                        ))}
+                {/* Compact Live Split Preview */}
+                {previewShares.length > 0 && (
+                  <div className="rounded-2xl bg-slate-50 dark:bg-[#0f1115] p-3 border border-slate-200 dark:border-slate-800 space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                      Split Preview
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {previewShares.map((item) => (
+                        <span
+                          key={item.userId}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-700 text-xs"
+                        >
+                          <span className="font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[110px]">{item.name}</span>
+                          <span className="font-mono font-black text-primary-600 dark:text-primary-400">₹{item.amount.toFixed(2)}</span>
+                        </span>
+                      ))}
                     </div>
                   </div>
                 )}
 
                 {expenseError && (
-                  <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-600 p-4 text-sm text-rose-700 dark:text-rose-200">
+                  <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 p-2.5 text-xs font-bold text-rose-700 dark:text-rose-300">
                     {expenseError}
                   </div>
                 )}
-
-                <div className="rounded-3xl bg-slate-50 dark:bg-slate-950 p-5 border">
-                  <p className="text-sm font-semibold mb-3">Preview</p>
-                  <div className="grid grid-cols-1 gap-3">
-                    {previewShares.map((item) => (
-                      <div key={item.userId} className="flex items-center justify-between rounded-2xl bg-white dark:bg-slate-900 p-3 border">
-                        <span className="text-sm">{item.name}</span>
-                        <span className="font-semibold">₹{item.amount.toFixed(2)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
-                  <button
-                    type="button"
-                    onClick={() => setShowExpenseModal(false)}
-                    className="w-full px-4 py-4 rounded-2xl border font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmittingExpense}
-                    className="w-full px-4 py-4 rounded-2xl bg-primary-600 text-white font-bold shadow-lg shadow-primary-200 dark:shadow-none disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSubmittingExpense ? 'Saving...' : 'Save Expense'}
-                  </button>
-                </div>
               </form>
+
+              {/* Sticky Footer */}
+              <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111318] flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowExpenseModal(false)}
+                  disabled={isSubmittingExpense}
+                  className="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  form="add-expense-form"
+                  disabled={isSubmittingExpense}
+                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-primary-500/25 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all active:scale-95"
+                >
+                  {isSubmittingExpense ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    'Save Expense'
+                  )}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
@@ -1405,143 +1682,429 @@ const GroupDetails = () => {
 
       <AnimatePresence>
         {showSettlementModal && (
-          <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 px-4 py-8 backdrop-blur-sm">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white dark:bg-slate-900 p-6 rounded-3xl w-full max-w-lg shadow-2xl max-h-[calc(100vh-4rem)] overflow-hidden mx-auto">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h3 className="text-xl font-bold">Request Settlement</h3>
-                  <p className="text-slate-500 text-sm">Create a pending payment request for a group member.</p>
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4"
+            onClick={() => setShowSettlementModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 10 }}
+              transition={{ duration: 0.16 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white dark:bg-[#16181d] border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-3xl w-full max-w-xl shadow-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh] flex flex-col overflow-hidden"
+            >
+              {/* Fixed Clean Header */}
+              <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-[#111318]">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <HandCoins size={18} strokeWidth={2.5} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight truncate">
+                      Request Settlement
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+                      Select payer &amp; receiver — owed amount fills automatically.
+                    </p>
+                  </div>
                 </div>
-                <button onClick={() => setShowSettlementModal(false)} className="text-slate-500 hover:text-slate-900">Close</button>
+                <button
+                  type="button"
+                  onClick={() => setShowSettlementModal(false)}
+                  aria-label="Close modal"
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition-colors shrink-0"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              <div className="space-y-4 overflow-y-auto pr-1 max-h-[calc(100vh-16rem)]">
-                <div>
-                  <label className="block text-sm font-medium mb-2">Who is paying?</label>
-                  <select
-                    value={settlementForm.payerId}
-                    onChange={(e) => setSettlementForm({ ...settlementForm, payerId: e.target.value })}
-                    className="w-full p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 outline-none"
-                  >
-                    <option value="">Choose payer</option>
-                    {activeGroup.members.map((member) => (
-                      <option key={member.user?._id} value={member.user?._id}>
-                        {member.user?.name} {member.user?._id === currentUser?._id ? '(You)' : ''}
-                      </option>
-                    ))}
-                  </select>
+              {/* Scrollable Compact Body */}
+              <div className="flex-1 overflow-y-auto thin-scrollbar px-4 sm:px-6 py-4 space-y-3.5">
+                {/* Enterprise Quick-Select Recommended Transfers (Full-width rows — zero mobile overflow) */}
+                {optimalSettlementTransfers.length > 0 && (
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                      <Sparkles size={12} className="shrink-0" />
+                      <span>Suggested Settlements</span>
+                      <span className="text-emerald-600/70 dark:text-emerald-400/70 font-semibold normal-case hidden sm:inline">• 1-click auto-fill</span>
+                    </p>
+                    <div className="space-y-1.5">
+                      {optimalSettlementTransfers.map((t, idx) => {
+                        const isSelected =
+                          settlementForm.payerId === t.fromId && settlementForm.receiverId === t.toId;
+                        return (
+                          <button
+                            key={`${t.fromId}_${t.toId}_${idx}`}
+                            type="button"
+                            onClick={() => applySuggestedAmountForPair(t.fromId, t.toId)}
+                            className={cn(
+                              'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold border transition-all text-left min-w-0',
+                              isSelected
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-emerald-200/90 dark:border-emerald-800/70 hover:border-emerald-500'
+                            )}
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                              <span className="truncate">{t.fromName}</span>
+                              <ArrowRight size={12} className="shrink-0 opacity-75" />
+                              <span className="truncate">{t.toName}</span>
+                            </span>
+                            <span className="font-mono font-black shrink-0 whitespace-nowrap">
+                              ₹{t.amount.toFixed(2)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Compact Payer & Receiver Selection with Custom Enterprise Dropdowns */}
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-2.5">
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Who is paying?
+                    </label>
+                    <EnterpriseMemberSelect
+                      options={activeGroup.members
+                        .map((member) => ({
+                          id: member.user?._id,
+                          name: member.user?.name || 'Member',
+                          avatar: member.user?.avatar || ''
+                        }))
+                        .filter((opt) => opt.id)}
+                      value={settlementForm.payerId}
+                      onChange={(nextPayerId) => {
+                        let nextReceiverId = settlementForm.receiverId;
+                        if (nextReceiverId === nextPayerId) {
+                          const alt = activeGroup.members.find((m) => m.user?._id !== nextPayerId);
+                          nextReceiverId = alt?.user?._id || '';
+                        }
+                        applySuggestedAmountForPair(nextPayerId, nextReceiverId);
+                      }}
+                      placeholder="Choose payer"
+                      currentUserId={currentUser?._id}
+                      balancesMap={(activeGroup?.summary?.memberBalances || []).reduce((acc, rec) => {
+                        const uid = (rec.user?._id || rec.user || '').toString();
+                        if (uid) acc[uid] = Number(rec.netBalance || 0);
+                        return acc;
+                      }, {})}
+                    />
+                  </div>
+
+                  <div className="flex justify-center sm:pb-1">
+                    <button
+                      type="button"
+                      disabled={!settlementForm.payerId || !settlementForm.receiverId}
+                      onClick={() => applySuggestedAmountForPair(settlementForm.receiverId, settlementForm.payerId)}
+                      className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-2 sm:w-9 sm:h-9 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-primary-50 dark:hover:bg-primary-900/30 text-slate-600 dark:text-slate-300 hover:text-primary-600 border border-slate-200 dark:border-slate-700 disabled:opacity-40 transition-colors"
+                      title="Swap payer and receiver"
+                    >
+                      <ArrowLeftRight size={14} />
+                      <span className="sm:hidden">Swap</span>
+                    </button>
+                  </div>
+
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Give money to
+                    </label>
+                    <EnterpriseMemberSelect
+                      options={activeGroup.members
+                        .filter((member) => member.user?._id && member.user?._id !== settlementForm.payerId)
+                        .map((member) => ({
+                          id: member.user?._id,
+                          name: member.user?.name || 'Member',
+                          avatar: member.user?.avatar || ''
+                        }))}
+                      value={settlementForm.receiverId}
+                      onChange={(nextReceiverId) => {
+                        applySuggestedAmountForPair(settlementForm.payerId, nextReceiverId);
+                      }}
+                      placeholder="Choose member"
+                      currentUserId={currentUser?._id}
+                      balancesMap={(activeGroup?.summary?.memberBalances || []).reduce((acc, rec) => {
+                        const uid = (rec.user?._id || rec.user || '').toString();
+                        if (uid) acc[uid] = Number(rec.netBalance || 0);
+                        return acc;
+                      }, {})}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Amount</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={settlementForm.amount}
-                    onChange={(e) => setSettlementForm({ ...settlementForm, amount: e.target.value })}
-                    className="w-full p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 outline-none"
-                    placeholder="0.00"
-                  />
+
+                {/* Amount + Payment Type Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-7">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Amount
+                      </label>
+                      {settlementSuggestion.suggestedAmount > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          {isAmountAutoFilled && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                              <CheckCircle2 size={9} /> Auto
+                            </span>
+                          )}
+                          {Number(settlementForm.amount) !== Number(settlementSuggestion.suggestedAmount) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSettlementForm((prev) => ({
+                                  ...prev,
+                                  amount: settlementSuggestion.suggestedAmount.toFixed(2)
+                                }));
+                                setIsAmountAutoFilled(true);
+                              }}
+                              className="text-[10.5px] font-bold text-primary-600 dark:text-primary-400 hover:underline whitespace-nowrap"
+                            >
+                              Use ₹{settlementSuggestion.suggestedAmount.toFixed(2)}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm pointer-events-none">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={settlementForm.amount}
+                        onChange={(e) => {
+                          setSettlementForm({ ...settlementForm, amount: e.target.value });
+                          setIsAmountAutoFilled(false);
+                        }}
+                        className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0f1115] outline-none font-black font-mono text-base text-slate-900 dark:text-white focus:border-primary-500"
+                        placeholder="0.00"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Payment type
+                    </label>
+                    <div className="grid grid-cols-2 gap-1 p-1 h-[46px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0f1115]">
+                      {['UPI', 'CASH'].map((method) => {
+                        const active = settlementForm.paymentType === method;
+                        return (
+                          <button
+                            key={method}
+                            type="button"
+                            onClick={() => setSettlementForm({ ...settlementForm, paymentType: method })}
+                            className={cn(
+                              'rounded-lg text-xs font-black uppercase tracking-wider transition-all',
+                              active
+                                ? 'bg-primary-600 text-white shadow-xs'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                            )}
+                          >
+                            {method === 'UPI' ? 'UPI' : 'Cash'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Select the member you will give money to</label>
-                  <select
-                    value={settlementForm.receiverId}
-                    onChange={(e) => setSettlementForm({ ...settlementForm, receiverId: e.target.value })}
-                    className="w-full p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 outline-none"
-                  >
-                    <option value="">Choose member</option>
-                    {activeGroup.members
-                      .filter((member) => member.user?._id !== settlementForm.payerId)
-                      .map((member) => (
-                        <option key={member.user?._id} value={member.user?._id}>{member.user?.name}</option>
-                      ))}
-                  </select>
-                  <p className="text-xs text-slate-500 mt-2">Choose the user who should receive this settlement request.</p>
-                  
-                  {settlementForm.receiverId && (() => {
-                    const receiverMember = activeGroup.members.find(m => m.user?._id === settlementForm.receiverId);
-                    const receiverUser = receiverMember?.user;
-                    if (receiverUser?.upiId) {
-                      return (
-                        <div className="mt-4 p-4 bg-primary-50 dark:bg-primary-900/20 rounded-2xl border border-primary-100 dark:border-primary-800 flex flex-col items-center gap-3">
-                          <QRCodeSVG 
-                            value={`upi://pay?pa=${receiverUser.upiId}&pn=${encodeURIComponent(receiverUser.name)}&cu=INR&am=${settlementForm.amount || ''}`} 
-                            size={160}
-                            includeMargin={true}
-                            className="rounded-lg shadow-md bg-white p-2"
-                          />
-                          <div className="text-center">
-                            <p className="text-sm font-bold text-primary-900 dark:text-primary-100">Scan to Pay {receiverUser.name}</p>
-                            <p className="text-xs text-primary-600 dark:text-primary-400">{receiverUser.upiId}</p>
-                            {settlementForm.amount && (
-                              <p className="text-lg font-black text-primary-700 dark:text-primary-300 mt-1">₹{settlementForm.amount}</p>
+
+                {/* Smart Balance Breakdown / Reverse Direction / Pending Request Hint */}
+                {settlementForm.payerId && settlementForm.receiverId && settlementForm.payerId !== settlementForm.receiverId && (() => {
+                  const payerName = activeGroup.members.find((m) => m.user?._id === settlementForm.payerId)?.user?.name || 'Payer';
+                  const receiverName = activeGroup.members.find((m) => m.user?._id === settlementForm.receiverId)?.user?.name || 'Receiver';
+
+                  if (settlementSuggestion.source === 'optimal' || settlementSuggestion.source === 'direct') {
+                    return (
+                      <div className="space-y-1.5">
+                        <div className="px-3 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 text-[11.5px] text-blue-800 dark:text-blue-200 flex flex-wrap items-center justify-between gap-2">
+                          <span className="leading-snug">
+                            {settlementSuggestion.source === 'optimal' ? (
+                              <>Optimal due: <strong>{payerName}</strong> → <strong>{receiverName}</strong> <strong className="font-mono">₹{settlementSuggestion.optimalAmount.toFixed(2)}</strong></>
+                            ) : (
+                              <>Direct balance: <strong>{payerName}</strong> → <strong>{receiverName}</strong> <strong className="font-mono">₹{settlementSuggestion.directAmount.toFixed(2)}</strong></>
+                            )}
+                          </span>
+                          {settlementSuggestion.optimalAmount > 0 &&
+                            settlementSuggestion.directAmount > 0 &&
+                            Math.abs(settlementSuggestion.optimalAmount - settlementSuggestion.directAmount) > 0.01 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSettlementForm((prev) => ({
+                                    ...prev,
+                                    amount: settlementSuggestion.directAmount.toFixed(2)
+                                  }));
+                                  setIsAmountAutoFilled(true);
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700 text-[10px] font-bold hover:border-blue-500 shrink-0"
+                              >
+                                Direct: ₹{settlementSuggestion.directAmount.toFixed(2)}
+                              </button>
+                            )}
+                        </div>
+
+                        {settlementSuggestion.pendingRequestAmount > 0 && (
+                          <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-[11.5px] text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5">
+                              <AlertTriangle size={13} className="shrink-0" />
+                              Pending request of <strong className="font-mono">₹{settlementSuggestion.pendingRequestAmount.toFixed(2)}</strong> exists.
+                            </span>
+                            {settlementSuggestion.remainingAfterPending > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSettlementForm((prev) => ({
+                                    ...prev,
+                                    amount: settlementSuggestion.remainingAfterPending.toFixed(2)
+                                  }));
+                                  setIsAmountAutoFilled(true);
+                                }}
+                                className="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700 shrink-0"
+                              >
+                                Set Remaining: ₹{settlementSuggestion.remainingAfterPending.toFixed(2)}
+                              </button>
                             )}
                           </div>
-                          <a 
-                            href={`upi://pay?pa=${receiverUser.upiId}&pn=${encodeURIComponent(receiverUser.name)}&cu=INR&am=${settlementForm.amount || ''}`}
-                            className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all shadow-lg text-sm"
-                          >
-                            <QrCode size={18} /> Pay via UPI App
-                          </a>
-                          <p className="text-[10px] text-slate-500 text-center">Clicking this will open your payment apps (Mobile Only)</p>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  if (settlementSuggestion.source === 'reverse') {
+                    return (
+                      <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-[11.5px] text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                        <span className="leading-snug">
+                          Actually <strong>{receiverName}</strong> owes <strong>{payerName}</strong> <strong className="font-mono">₹{settlementSuggestion.reverseAmount.toFixed(2)}</strong>.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => applySuggestedAmountForPair(settlementForm.receiverId, settlementForm.payerId)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black uppercase tracking-wider shrink-0"
+                        >
+                          <ArrowLeftRight size={11} /> Swap
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11.5px] text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                      <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
+                      No pending balance between <strong>{payerName}</strong> and <strong>{receiverName}</strong>.
+                    </div>
+                  );
+                })()}
+
+                {/* Compact UPI QR Payment Card */}
+                {settlementForm.receiverId && (() => {
+                  const receiverMember = activeGroup.members.find((m) => m.user?._id === settlementForm.receiverId);
+                  const receiverUser = receiverMember?.user;
+                  if (receiverUser?.upiId && settlementForm.paymentType === 'UPI') {
+                    return (
+                      <div className="p-3 bg-primary-50/70 dark:bg-primary-900/20 rounded-2xl border border-primary-100 dark:border-primary-800/70 flex flex-col sm:flex-row items-center gap-3">
+                        <div className="bg-white p-1.5 rounded-xl shadow-xs shrink-0">
+                          <QRCodeSVG
+                            value={`upi://pay?pa=${receiverUser.upiId}&pn=${encodeURIComponent(receiverUser.name)}&cu=INR&am=${settlementForm.amount || ''}`}
+                            size={88}
+                            includeMargin={false}
+                          />
                         </div>
-                      );
-                    }
-                    return null;
-                  })()}
+                        <div className="flex-1 min-w-0 text-center sm:text-left space-y-1">
+                          <p className="text-xs font-black text-primary-900 dark:text-primary-100 truncate">
+                            Scan to Pay {receiverUser.name}
+                          </p>
+                          <p className="text-[11px] font-mono text-primary-600 dark:text-primary-400 truncate">
+                            {receiverUser.upiId}
+                          </p>
+                          {settlementForm.amount && (
+                            <p className="text-base font-black font-mono text-primary-700 dark:text-primary-300">
+                              ₹{settlementForm.amount}
+                            </p>
+                          )}
+                          <a
+                            href={`upi://pay?pa=${receiverUser.upiId}&pn=${encodeURIComponent(receiverUser.name)}&cu=INR&am=${settlementForm.amount || ''}`}
+                            className="mt-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-bold transition-all shadow-xs text-xs w-full sm:w-auto"
+                          >
+                            <QrCode size={14} /> Pay via UPI App
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
+
+                {/* Screenshot Upload & Note */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Payment Proof
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleScreenshotUpload}
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0f1115] p-2 text-xs text-slate-700 dark:text-slate-200 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-primary-50 dark:file:bg-primary-500/20 file:text-primary-700 dark:file:text-primary-300"
+                    />
+                    {settlementForm.screenshot && (
+                      <p className="mt-1 text-[10.5px] font-bold text-emerald-600 dark:text-emerald-400">
+                        Screenshot ready to upload
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                      Note (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={settlementForm.note}
+                      onChange={(e) => setSettlementForm({ ...settlementForm, note: e.target.value })}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0f1115] outline-none text-xs sm:text-sm text-slate-900 dark:text-white focus:border-primary-500"
+                      placeholder="e.g. Paid via GPay"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Payment type</label>
-                  <select
-                    value={settlementForm.paymentType}
-                    onChange={(e) => setSettlementForm({ ...settlementForm, paymentType: e.target.value })}
-                    className="w-full p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 outline-none"
-                  >
-                    <option value="UPI">UPI</option>
-                    <option value="CASH">Cash</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Upload screenshot</label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleScreenshotUpload}
-                    className="w-full rounded-2xl border bg-slate-50 dark:bg-slate-950 p-2 text-sm text-slate-700 dark:text-slate-200"
-                  />
-                  {settlementForm.screenshot && (
-                    <p className="mt-2 text-sm text-slate-500 truncate">Image ready to upload</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">Note</label>
-                  <textarea
-                    value={settlementForm.note}
-                    onChange={(e) => setSettlementForm({ ...settlementForm, note: e.target.value })}
-                    className="w-full p-4 rounded-2xl border bg-slate-50 dark:bg-slate-950 outline-none"
-                    rows="3"
-                    placeholder="Optional details for the request"
-                  />
-                </div>
+
                 {settlementError && (
-                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{settlementError}</div>
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-2.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    {settlementError}
+                  </div>
                 )}
                 {error && !settlementError && (
-                  <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>
+                  <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-2.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    {error}
+                  </div>
                 )}
-                <button 
-                  onClick={handleCreateSettlement} 
+              </div>
+
+              {/* Sticky Footer */}
+              <div className="shrink-0 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111318] flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSettlementModal(false)}
                   disabled={isSubmittingSettlement}
-                  className="w-full rounded-2xl bg-primary-600 text-white py-4 font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateSettlement}
+                  disabled={isSubmittingSettlement}
+                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-black uppercase tracking-wider shadow-lg shadow-primary-500/25 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all active:scale-95"
                 >
                   {isSubmittingSettlement ? (
                     <>
-                      <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                       Sending...
                     </>
                   ) : (
-                    'Send payment request'
+                    'Send Payment Request'
                   )}
                 </button>
               </div>

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { formatInr, getCurrentDateTimeLocal } from '../../utils/tempSettlementEngine';
+import { getAutoSettlementSuggestion } from '../../utils/settlementCalculator';
 
 const PAYMENT_METHODS = ['UPI', 'Cash', 'Bank', 'Other'];
 
@@ -64,6 +65,21 @@ const TempSettleUpModal = ({
     setToId(transfer.toId);
     setAmount(String(transfer.amount));
     setError('');
+  };
+
+  const applyAutoFillForTempPair = (nextFromId, nextToId) => {
+    setFromId(nextFromId);
+    setToId(nextToId);
+    setError('');
+
+    const suggestion = getAutoSettlementSuggestion({
+      memberBalances: summary?.memberBalances || [],
+      expenses: (trip.expenses || []).map((exp) => ({ ...exp, splitType: exp.splitType })),
+      settlements: (trip.settlements || []).map((s) => ({ ...s, status: 'completed' })),
+      payerId: nextFromId,
+      receiverId: nextToId
+    });
+    setAmount(suggestion.suggestedAmount > 0 ? suggestion.suggestedAmount.toFixed(2) : '');
   };
 
   const handleSubmit = async (e) => {
@@ -187,7 +203,14 @@ const TempSettleUpModal = ({
                 </label>
                 <select
                   value={fromId}
-                  onChange={(e) => setFromId(e.target.value)}
+                  onChange={(e) => {
+                    const nextFromId = e.target.value;
+                    let nextToId = toId;
+                    if (nextToId === nextFromId) {
+                      nextToId = members.find((m) => m.id !== nextFromId)?.id || '';
+                    }
+                    applyAutoFillForTempPair(nextFromId, nextToId);
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
                 >
                   {members.map((m) => (
@@ -202,7 +225,14 @@ const TempSettleUpModal = ({
                 </label>
                 <select
                   value={toId}
-                  onChange={(e) => setToId(e.target.value)}
+                  onChange={(e) => {
+                    const nextToId = e.target.value;
+                    let nextFromId = fromId;
+                    if (nextFromId === nextToId) {
+                      nextFromId = members.find((m) => m.id !== nextToId)?.id || '';
+                    }
+                    applyAutoFillForTempPair(nextFromId, nextToId);
+                  }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
                 >
                   {members.map((m) => (
