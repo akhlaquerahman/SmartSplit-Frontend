@@ -94,7 +94,8 @@ const WhatsAppReportModal = ({
   const navigate = useNavigate();
   const members = group?.members || [];
   const groupName = group?.name || 'Group';
-  const reportId = modalData?.reportId || 'SSR-REPORT';
+  const reportId = modalData?.reportId || publicReportId || group?.reportId || 'SSR-REPORT';
+  const shareableReportUrl = `https://smartsplitakhlaque.vercel.app/report/${encodeURIComponent(reportId)}`;
   const senderName = currentUser?.name || 'SmartSplit User';
   const isSystemAdmin = currentUser?.role === 'admin';
 
@@ -178,6 +179,52 @@ const WhatsAppReportModal = ({
 
   const formattedTarget = formatE164Preview(phoneNumber, countryCode);
   const isTargetValid = /^\+[1-9]\d{7,14}$/.test(formattedTarget);
+
+  const handleOpenWhatsAppWeb = () => {
+    const totalExp = Number(summary?.totalExpense || 0).toFixed(2);
+    const settled = Number(totalSettledAmount || 0).toFixed(2);
+    const pending = Number(summary?.totalOwed || 0).toFixed(2);
+    const lines = [
+      `📊 *SMARTSPLIT FINANCIAL STATEMENT*`,
+      `━━━━━━━━━━━━━━━━━━━━━`,
+      `👤 *Sent By:* ${senderName}`,
+      `🏷️ *Group:* ${groupName}`,
+      `🆔 *Report ID:* ${reportId}`,
+      ``,
+      `💼 *Financial Summary*`,
+      `▪ Total Expenses: *₹${totalExp}*`,
+      `▪ Settled Amount: *₹${settled}*`,
+      `▪ Pending Dues: *₹${pending}*`
+    ];
+    if (memberBalances.length > 0) {
+      lines.push(``, `👥 *Member Net Balances*`);
+      memberBalances.forEach((m) => {
+        const bal = Number(m.netBalance || 0);
+        const label =
+          bal > 0.005
+            ? `+₹${bal.toFixed(2)} (To receive)`
+            : bal < -0.005
+            ? `-₹${Math.abs(bal).toFixed(2)} (To pay)`
+            : '₹0.00 (Settled)';
+        lines.push(`• *${m.user?.name || 'Member'}:* ${label}`);
+      });
+    }
+    if (settlementTransfers.length > 0) {
+      lines.push(``, `🤝 *Who Pays Whom*`);
+      settlementTransfers.forEach((t) => {
+        lines.push(`➡️ ${t.from} ➜ ${t.to}: *₹${t.amount}*`);
+      });
+    }
+    if (note.trim()) {
+      lines.push(``, `📝 *Note:* ${note.trim()}`);
+    }
+    lines.push(``, `🔗 *View Report Online (No Login):*`, shareableReportUrl);
+    const digits = formattedTarget.replace(/\D/g, '');
+    const waUrl = digits && isTargetValid
+      ? `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`
+      : `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
 
   const handleDownloadImageFile = () => {
     if (!modalData?.imageUrl) return;
@@ -510,12 +557,10 @@ const WhatsAppReportModal = ({
 
                 <div className="pt-1.5 border-t border-slate-200/80 dark:border-slate-800">
                   <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-0.5">
-                    Live Group Link
+                    Shareable Report Link (No Login Required)
                   </p>
                   <p className="text-[10px] font-mono text-primary-600 dark:text-primary-400 break-all">
-                    {publicReportId
-                      ? `https://smartsplitakhlaque.vercel.app/report/${publicReportId}`
-                      : `https://smartsplitakhlaque.vercel.app/group/${group._id}`}
+                    {shareableReportUrl}
                   </p>
                 </div>
               </div>
@@ -575,6 +620,15 @@ const WhatsAppReportModal = ({
                   className="hidden sm:inline-flex px-4 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition-all cursor-pointer"
                 >
                   Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenWhatsAppWeb}
+                  className="px-3 sm:px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  title="Open WhatsApp Web with Report ID link"
+                >
+                  <ExternalLink size={13} />
+                  <span>WA Web</span>
                 </button>
                 <button
                   type="submit"

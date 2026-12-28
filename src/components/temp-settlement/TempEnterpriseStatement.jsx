@@ -40,7 +40,7 @@ const TempEnterpriseStatement = ({ isOpen, onClose, trip, summary, ownerName }) 
 
   const reportId = getTempTripReportId(trip);
   const status = trip.status || 'active';
-  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/verify/${reportId}`;
+  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/${encodeURIComponent(reportId)}`;
   const memberNameById = (trip.members || []).reduce((acc, m) => {
     acc[m.id] = m.name;
     return acc;

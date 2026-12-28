@@ -109,19 +109,35 @@ const GlobalReportSearch = () => {
     try {
       const res = await api.get(`/groups/search-report/${encodeURIComponent(code)}`);
       const data = res.data || {};
-      if (!data.group) {
-        triggerError(
-          'Report Not Found',
-          `No report matches ID "${code}". Please double-check the number and try again.`,
-          code
-        );
-        return;
-      }
 
-      if (data.isMember && data.group?._id) {
-        navigate(`/group/${data.group._id}`);
+      if (data.reportType === 'temp') {
+        if (!data.trip) {
+          triggerError(
+            'Report Not Found',
+            `No report matches ID "${code}". Please double-check the number and try again.`,
+            code
+          );
+          return;
+        }
+        if (data.isOwner || data.isMember) {
+          navigate(`/temp-settlement?tripId=${encodeURIComponent(data.trip._id || data.trip.id || '')}`);
+        } else {
+          navigate(`/report/${encodeURIComponent(data.reportId || code)}`);
+        }
       } else {
-        navigate(`/report/${encodeURIComponent(data.reportId || code)}`);
+        if (!data.group) {
+          triggerError(
+            'Report Not Found',
+            `No report matches ID "${code}". Please double-check the number and try again.`,
+            code
+          );
+          return;
+        }
+        if (data.isMember && data.group?._id) {
+          navigate(`/group/${data.group._id}`);
+        } else {
+          navigate(`/report/${encodeURIComponent(data.reportId || code)}`);
+        }
       }
       setQuery('');
       setErrorState(null);

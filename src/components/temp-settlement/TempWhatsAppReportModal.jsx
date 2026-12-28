@@ -62,7 +62,8 @@ const TempWhatsAppReportModal = ({
   onClose,
   trip,
   summary,
-  currentUser
+  currentUser,
+  publicReportId = null
 }) => {
   const navigate = useNavigate();
   const [countryCode, setCountryCode] = useState('+91');
@@ -211,7 +212,11 @@ const TempWhatsAppReportModal = ({
     try {
       const { blob } = await buildImageBlob();
       const imageBase64 = await blobToBase64(blob);
-      const { data } = await api.post(`/temp-trips/${tripId}/send-report-whatsapp`, {
+      const endpoint = publicReportId
+        ? `/temp-trips/report/${encodeURIComponent(publicReportId)}/send-whatsapp`
+        : `/temp-trips/${tripId}/send-report-whatsapp`;
+
+      const { data } = await api.post(endpoint, {
         phoneNumber: phoneNumber.trim(),
         countryCode,
         note: note.trim(),

@@ -52,7 +52,7 @@ const ReportPreview = ({ group }) => {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
   const reportId = `SSR-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
-  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/verify/${reportId}`;
+  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/${encodeURIComponent(reportId)}`;
   
   // Dynamic layout calculation based on total expenses count
   const isHighVolume = allExpenses.length > 30;

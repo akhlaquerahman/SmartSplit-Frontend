@@ -297,7 +297,14 @@ export const buildWhatsAppSummaryText = (trip, summary) => {
     });
   }
 
-  lines.push('', '━━━━━━━━━━━━━━━━━━━━━━', '_Electronically generated via SmartSplit Enterprise_');
+  lines.push(
+    '',
+    'View Report Online (No Login):',
+    `https://smartsplitakhlaque.vercel.app/report/${encodeURIComponent(reportId)}`,
+    '',
+    '━━━━━━━━━━━━━━━━━━━━━━',
+    '_Electronically generated via SmartSplit Enterprise_'
+  );
   return lines.join('\n');
 };
 

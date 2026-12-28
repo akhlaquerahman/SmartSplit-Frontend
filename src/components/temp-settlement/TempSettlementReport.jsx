@@ -12,7 +12,9 @@ import {
   MapPin,
   Clock,
   Receipt,
-  HandCoins
+  HandCoins,
+  Copy,
+  Check
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Barcode from 'react-barcode';
@@ -57,16 +59,31 @@ const TempSettlementReport = React.forwardRef(({
   onEditExpense,
   onDeleteExpense,
   onSettleTransfer,
-  onDeleteSettlement
+  onDeleteSettlement,
+  readOnly = false
 }, ref) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [memberFilter, setMemberFilter] = useState('all');
   const [payerFilter, setPayerFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sortOrder, setSortOrder] = useState('newest');
+  const [copiedReportId, setCopiedReportId] = useState(false);
 
   const reportId = useMemo(() => getTempTripReportId(trip), [trip]);
-  const verificationUrl = `https://smartsplitakhlaque.vercel.app/report/verify/${reportId}`;
+  const verificationUrl = useMemo(() => {
+    const base =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://smartsplitakhlaque.vercel.app';
+    return `${base}/report/${encodeURIComponent(reportId)}`;
+  }, [reportId]);
+
+  const handleCopyReportId = () => {
+    if (!reportId) return;
+    navigator.clipboard.writeText(String(reportId));
+    setCopiedReportId(true);
+    setTimeout(() => setCopiedReportId(false), 2000);
+  };
 
   const members = trip?.members || [];
   const expenses = trip?.expenses || [];
@@ -201,15 +218,25 @@ const TempSettlementReport = React.forwardRef(({
 
         {/* 2. METADATA BAR - ALWAYS SINGLE HORIZONTAL ROW */}
         <div className="flex flex-row justify-between items-center bg-slate-50 dark:bg-slate-900/60 rounded-lg sm:rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2 sm:p-3.5 md:p-4 my-2.5 sm:my-4 md:my-6 text-[8px] sm:text-xs gap-1.5 sm:gap-4 overflow-x-auto no-scrollbar">
-          <div className="flex flex-row items-center gap-2 sm:gap-6 shrink-0">
+          <div className="flex flex-row items-center gap-2 sm:gap-5 shrink-0">
             <p className="truncate max-w-[115px] sm:max-w-none">
               <span className="text-slate-400 font-semibold">Trip:</span>{' '}
               <span className="text-slate-900 dark:text-white font-bold ml-0.5">{trip.name}</span>
             </p>
-            <p className="hidden sm:inline-block">
-              <span className="text-slate-400 font-semibold">Report ID:</span>{' '}
-              <span className="text-slate-900 dark:text-white font-mono font-bold ml-0.5">{reportId}</span>
-            </p>
+            <button
+              type="button"
+              onClick={handleCopyReportId}
+              className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md bg-primary-50 dark:bg-primary-950/50 border border-primary-200 dark:border-primary-800/70 text-primary-700 dark:text-primary-300 font-mono font-black text-[8px] sm:text-xs cursor-pointer hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors shrink-0"
+              title="Click to copy Report ID"
+            >
+              <span className="text-primary-500 font-sans font-bold uppercase text-[7px] sm:text-[9px]">ID:</span>
+              <span>{reportId}</span>
+              {copiedReportId ? (
+                <Check size={10} className="text-emerald-600 sm:w-3 sm:h-3" />
+              ) : (
+                <Copy size={10} className="opacity-70 sm:w-3 sm:h-3" />
+              )}
+            </button>
           </div>
           <div className="flex items-center gap-2 sm:gap-4 shrink-0 text-[8px] sm:text-xs">
             {trip.createdAt && (
@@ -319,7 +346,7 @@ const TempSettlementReport = React.forwardRef(({
             </div>
           </div>
 
-          {summary.settlements.length > 0 && onSettleTransfer && (
+          {!readOnly && summary.settlements.length > 0 && onSettleTransfer && (
             <button
               type="button"
               data-hide-on-export="true"
@@ -471,7 +498,7 @@ const TempSettlementReport = React.forwardRef(({
                     <span className="text-[8.5px] sm:text-sm font-black font-mono text-emerald-700 dark:text-emerald-300">
                       {formatInr(s.amount)}
                     </span>
-                    {onSettleTransfer && (
+                    {!readOnly && onSettleTransfer && (
                       <button
                         type="button"
                         data-hide-on-export="true"
@@ -514,7 +541,7 @@ const TempSettlementReport = React.forwardRef(({
                     </div>
                     <div className="flex items-center justify-between gap-1 text-[7px] sm:text-[10px] text-slate-400">
                       <span className="truncate">{s.paymentMethod || 'UPI'} • {formatShortDate(s.dateTime || s.createdAt)}</span>
-                      {onDeleteSettlement && (
+                      {!readOnly && onDeleteSettlement && (
                         <button
                           type="button"
                           data-hide-on-export="true"
@@ -546,7 +573,7 @@ const TempSettlementReport = React.forwardRef(({
               </span>
             </div>
 
-            {onAddExpense && (
+            {!readOnly && onAddExpense && (
               <button
                 type="button"
                 data-hide-on-export="true"
@@ -634,7 +661,7 @@ const TempSettlementReport = React.forwardRef(({
               <p className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
                 {expenses.length === 0 ? 'No expenses recorded yet.' : 'No matching expenses found.'}
               </p>
-              {expenses.length === 0 && onAddExpense && (
+              {!readOnly && expenses.length === 0 && onAddExpense && (
                 <button
                   type="button"
                   onClick={onAddExpense}
@@ -724,28 +751,30 @@ const TempSettlementReport = React.forwardRef(({
                         )}
                       </span>
 
-                      <div data-hide-on-export="true" className="print:hidden flex items-center gap-0.5 sm:gap-1 shrink-0">
-                        {onEditExpense && (
-                          <button
-                            type="button"
-                            onClick={() => onEditExpense(exp)}
-                            title="Edit expense"
-                            className="p-0.5 sm:p-1 rounded text-slate-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-500/10 transition-colors"
-                          >
-                            <Edit2 size={10} className="sm:w-3 sm:h-3" />
-                          </button>
-                        )}
-                        {onDeleteExpense && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteExpense(exp.id)}
-                            title="Delete expense"
-                            className="p-0.5 sm:p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
-                          >
-                            <Trash2 size={10} className="sm:w-3 sm:h-3" />
-                          </button>
-                        )}
-                      </div>
+                      {!readOnly && (
+                        <div data-hide-on-export="true" className="print:hidden flex items-center gap-0.5 sm:gap-1 shrink-0">
+                          {onEditExpense && (
+                            <button
+                              type="button"
+                              onClick={() => onEditExpense(exp)}
+                              title="Edit expense"
+                              className="p-0.5 sm:p-1 rounded text-slate-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-500/10 transition-colors"
+                            >
+                              <Edit2 size={10} className="sm:w-3 sm:h-3" />
+                            </button>
+                          )}
+                          {onDeleteExpense && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteExpense(exp.id)}
+                              title="Delete expense"
+                              className="p-0.5 sm:p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"
+                            >
+                              <Trash2 size={10} className="sm:w-3 sm:h-3" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

@@ -107,7 +107,11 @@ const EmailReportModal = ({
 
   const handleOpenMailto = () => {
     const totalExp = Number(summary?.totalExpense || 0).toFixed(2);
-    const bodyText = `${note}\n\nGroup: ${groupName}\nTotal Expenses: Rs. ${totalExp}\nMembers: ${members.length}\n\nView Online: ${window.location.href}`;
+    const resolvedReportId = publicReportId || group?.reportId || '';
+    const reportUrl = resolvedReportId
+      ? `https://smartsplitakhlaque.vercel.app/report/${encodeURIComponent(resolvedReportId)}`
+      : window.location.href;
+    const bodyText = `${note}\n\nGroup: ${groupName}${resolvedReportId ? `\nReport ID: ${resolvedReportId}` : ''}\nTotal Expenses: Rs. ${totalExp}\nMembers: ${members.length}\n\nView Report Online (No Login): ${reportUrl}`;
     const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
     window.open(mailtoUrl, '_blank');
   };

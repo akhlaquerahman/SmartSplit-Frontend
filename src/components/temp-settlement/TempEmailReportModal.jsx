@@ -14,7 +14,7 @@ import {
 import api from '../../utils/api';
 import { buildTempSettlementPdfDoc, buildWhatsAppSummaryText } from '../../utils/tempSettlementEngine';
 
-const TempEmailReportModal = ({ isOpen, onClose, trip, summary, ownerName }) => {
+const TempEmailReportModal = ({ isOpen, onClose, trip, summary, ownerName, publicReportId = null }) => {
   const tripId = trip?._id || trip?.id;
   const tripName = trip?.name || 'Temporary Trip';
   const safeFileName = `SmartSplit_${tripName.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Statement.pdf`;
@@ -57,7 +57,11 @@ const TempEmailReportModal = ({ isOpen, onClose, trip, summary, ownerName }) => 
         ? rawDataUri.slice(rawDataUri.indexOf('base64,') + 7)
         : rawDataUri;
 
-      const { data } = await api.post(`/temp-trips/${tripId}/send-report-email`, {
+      const endpoint = publicReportId
+        ? `/temp-trips/report/${encodeURIComponent(publicReportId)}/send-email`
+        : `/temp-trips/${tripId}/send-report-email`;
+
+      const { data } = await api.post(endpoint, {
         recipientEmail: recipientEmail.trim(),
         subject: subject.trim(),
         note: note.trim(),

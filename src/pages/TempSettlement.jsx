@@ -129,7 +129,11 @@ const TempSettlement = () => {
       }
 
       setTrips(serverTrips);
+      const requestedTripId = searchParams.get('tripId');
       setActiveTripId((prev) => {
+        if (requestedTripId && serverTrips.some((t) => (t._id || t.id) === requestedTripId)) {
+          return requestedTripId;
+        }
         if (prev && serverTrips.some((t) => (t._id || t.id) === prev)) return prev;
         return serverTrips[0]?._id || serverTrips[0]?.id || null;
       });
@@ -157,6 +161,16 @@ const TempSettlement = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?._id]);
+
+  useEffect(() => {
+    const requestedTripId = searchParams.get('tripId');
+    if (requestedTripId && trips.some((t) => (t._id || t.id) === requestedTripId)) {
+      setActiveTripId(requestedTripId);
+      const next = new URLSearchParams(searchParams);
+      next.delete('tripId');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, trips]);
 
   useEffect(() => {
     if (searchParams.get('new') === '1') {
@@ -511,7 +525,6 @@ const TempSettlement = () => {
                     <Calendar size={10} className="shrink-0 opacity-85 sm:w-3 sm:h-3" />
                     <span>Created {formatShortDate(activeTrip.createdAt)}</span>
                     <span className="hidden sm:inline">• By {user?.name || 'Organizer'}</span>
-                    <span className="hidden md:inline font-mono opacity-90">• {getTempTripReportId(activeTrip)}</span>
                   </p>
                 </div>
               </div>
