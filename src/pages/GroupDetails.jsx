@@ -14,7 +14,7 @@ import { exportGroupToExcel } from '../utils/reportExportUtils';
 import { getAutoSettlementSuggestion, computeOptimalTransfers } from '../utils/settlementCalculator';
 import EnterpriseMemberSelect from '../components/ui/EnterpriseMemberSelect';
 import EnterpriseSelect from '../components/ui/EnterpriseSelect';
-import { Plus, ChevronLeft, Receipt, HandCoins, UserPlus, Users, Info, Image, X, UploadCloud, QrCode, MessageCircle, Edit2, Trash2, History, Calendar, AlertTriangle, FileText, Download, Printer, FileSpreadsheet, Mail, ArrowRight, ArrowLeftRight, Sparkles, CheckCircle2, Copy, Check } from 'lucide-react';
+import { Plus, ChevronLeft, Receipt, HandCoins, UserPlus, Users, Info, Image, X, UploadCloud, QrCode, MessageCircle, Edit2, Trash2, History, Calendar, AlertTriangle, FileText, Download, Printer, FileSpreadsheet, Mail, ArrowRight, ArrowLeftRight, Sparkles, CheckCircle2 } from 'lucide-react';
 import GroupPaymentsTab from '../components/GroupPaymentsTab';
 import GroupSettlementsTab from '../components/GroupSettlementsTab';
 import GroupMembersTab from '../components/GroupMembersTab';
@@ -139,15 +139,7 @@ const GroupDetails = () => {
   const [showSettlementModal, setShowSettlementModal] = useState(false);
   const [showAddMember, setShowAddMember] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
-  const [copiedReportId, setCopiedReportId] = useState(false);
   const [memberEmail, setMemberEmail] = useState('');
-
-  const handleCopyReportId = () => {
-    if (!activeGroup?.reportId) return;
-    navigator.clipboard.writeText(String(activeGroup.reportId));
-    setCopiedReportId(true);
-    setTimeout(() => setCopiedReportId(false), 2000);
-  };
 
   const handleExportExcel = () => {
     if (!activeGroup) return;
@@ -1052,38 +1044,20 @@ const GroupDetails = () => {
                   {activeGroup.description || 'No description provided.'}
                 </p>
                 {activeGroup.createdAt && (
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1">
-                    <p className="inline-flex items-center gap-1 text-[9.5px] md:text-xs font-semibold text-blue-100/85 dark:text-slate-400">
-                      <Calendar size={11} className="shrink-0 opacity-85" />
-                      <span>
-                        Created{' '}
-                        {new Date(activeGroup.createdAt).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric'
-                        })}
-                      </span>
-                      {activeGroup.createdBy?.name && (
-                        <span className="hidden sm:inline"> • By {activeGroup.createdBy.name}</span>
-                      )}
-                    </p>
-                    {activeGroup.reportId && (
-                      <button
-                        type="button"
-                        onClick={handleCopyReportId}
-                        title="Copy 6-digit Report ID to share read-only report"
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[9.5px] md:text-[11px] font-mono font-bold tracking-wider transition-all cursor-pointer"
-                      >
-                        <span className="font-sans uppercase text-[8.5px] md:text-[9.5px] opacity-85">Report ID:</span>
-                        <span>{activeGroup.reportId}</span>
-                        {copiedReportId ? (
-                          <Check size={11} className="text-emerald-300" />
-                        ) : (
-                          <Copy size={11} className="opacity-80" />
-                        )}
-                      </button>
+                  <p className="inline-flex items-center gap-1 text-[9.5px] md:text-xs font-semibold text-blue-100/85 dark:text-slate-400 mt-1">
+                    <Calendar size={11} className="shrink-0 opacity-85" />
+                    <span>
+                      Created{' '}
+                      {new Date(activeGroup.createdAt).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                      })}
+                    </span>
+                    {activeGroup.createdBy?.name && (
+                      <span className="hidden sm:inline"> • By {activeGroup.createdBy.name}</span>
                     )}
-                  </div>
+                  </p>
                 )}
               </div>
             </div>

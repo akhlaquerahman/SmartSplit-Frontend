@@ -9,8 +9,6 @@ import {
   Lock,
   Loader2,
   AlertCircle,
-  Copy,
-  Check,
   Calendar,
   LogIn,
   Moon,
@@ -38,7 +36,6 @@ const PublicReportContent = () => {
   const [expenses, setExpenses] = useState([]);
   const [settlements, setSettlements] = useState([]);
   const [resolvedReportId, setResolvedReportId] = useState(reportId || '');
-  const [copiedId, setCopiedId] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [viewReceiptUrl, setViewReceiptUrl] = useState(null);
 
@@ -91,13 +88,6 @@ const PublicReportContent = () => {
       active = false;
     };
   }, [reportId, navigate, isAuthenticated]);
-
-  const handleCopyId = () => {
-    if (!resolvedReportId) return;
-    navigator.clipboard.writeText(String(resolvedReportId));
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
-  };
 
   if (loading) {
     return (
@@ -181,31 +171,19 @@ const PublicReportContent = () => {
                   {group.description}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5">
-                {group.createdAt && (
-                  <p className="inline-flex items-center gap-1 text-[9.5px] md:text-xs font-semibold text-blue-100/85 dark:text-slate-400">
-                    <Calendar size={11} className="shrink-0 opacity-85" />
-                    <span>
-                      Created{' '}
-                      {new Date(group.createdAt).toLocaleDateString('en-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric'
-                      })}
-                    </span>
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCopyId}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[10px] md:text-xs font-mono font-bold tracking-wider transition-all cursor-pointer"
-                  title="Copy Report ID"
-                >
-                  <span className="font-sans uppercase text-[8.5px] md:text-[9.5px] opacity-85">Report ID:</span>
-                  <span>{resolvedReportId}</span>
-                  {copiedId ? <Check size={11} className="text-emerald-300" /> : <Copy size={11} className="opacity-80" />}
-                </button>
-              </div>
+              {group.createdAt && (
+                <p className="inline-flex items-center gap-1 text-[9.5px] md:text-xs font-semibold text-blue-100/85 dark:text-slate-400 mt-1.5">
+                  <Calendar size={11} className="shrink-0 opacity-85" />
+                  <span>
+                    Created{' '}
+                    {new Date(group.createdAt).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric'
+                    })}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
         </div>
