@@ -1429,21 +1429,22 @@ const EnterpriseGroupReport = React.forwardRef(({
       {/* ========================================================================= */}
       <AnimatePresence>
         {selectedExpense && (
-          <div 
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
             onClick={() => setSelectedExpense(null)}
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.96, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 10 }}
+              transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white dark:bg-[#16181d] rounded-2xl sm:rounded-3xl w-full max-w-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[90vh]"
             >
               {/* Modal Header */}
-              <div className="p-6 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-start justify-between gap-4 shrink-0">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111318] flex items-start justify-between gap-3 shrink-0">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                     <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300">
                       {selectedExpense.category || 'General'}
                     </span>
@@ -1457,10 +1458,10 @@ const EnterpriseGroupReport = React.forwardRef(({
                       </span>
                     )}
                   </div>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-white break-words">
+                  <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-tight break-words">
                     {selectedExpense.description}
                   </h3>
-                  <p className="text-2xl font-black text-primary-600 dark:text-primary-400 mt-1">
+                  <p className="text-xl sm:text-2xl font-black font-mono text-primary-600 dark:text-primary-400 mt-0.5">
                     ₹{Number(selectedExpense.amount || 0).toFixed(2)}
                   </p>
                 </div>
@@ -1468,24 +1469,27 @@ const EnterpriseGroupReport = React.forwardRef(({
                 <button
                   type="button"
                   onClick={() => setSelectedExpense(null)}
-                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors cursor-pointer shrink-0"
+                  aria-label="Close modal"
+                  className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer shrink-0"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
 
-              {/* Navigation Tabs (Overview & Split vs Audit History) */}
-              <div className="flex border-b border-slate-200 dark:border-slate-800 px-6 bg-slate-50/30 dark:bg-slate-950/20 shrink-0">
+              {/* Navigation Tabs (Single-line on Mobile & Desktop) */}
+              <div className="grid grid-cols-2 sm:flex border-b border-slate-200 dark:border-slate-800 px-2 sm:px-6 bg-slate-50/40 dark:bg-[#111318]/60 shrink-0">
                 <button
                   type="button"
                   onClick={() => setExpenseDrawerTab('overview')}
-                  className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`py-2.5 sm:py-3 px-2 sm:px-4 text-[11.5px] sm:text-xs font-bold border-b-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer whitespace-nowrap ${
                     expenseDrawerTab === 'overview'
                       ? 'border-primary-600 text-primary-600 dark:text-primary-400'
                       : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <FileText size={14} /> Overview & Split Details
+                  <FileText size={13} className="shrink-0" />
+                  <span className="sm:hidden">Overview &amp; Split</span>
+                  <span className="hidden sm:inline">Overview &amp; Split Details</span>
                 </button>
                 <button
                   type="button"
@@ -1495,59 +1499,61 @@ const EnterpriseGroupReport = React.forwardRef(({
                       loadExpenseHistory(selectedExpense._id);
                     }
                   }}
-                  className={`py-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
+                  className={`py-2.5 sm:py-3 px-2 sm:px-4 text-[11.5px] sm:text-xs font-bold border-b-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 cursor-pointer whitespace-nowrap ${
                     expenseDrawerTab === 'history'
                       ? 'border-primary-600 text-primary-600 dark:text-primary-400'
                       : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
-                  <History size={14} /> Change History Audit
+                  <History size={13} className="shrink-0" />
+                  <span className="sm:hidden">Audit History</span>
+                  <span className="hidden sm:inline">Change History Audit</span>
                   {isExpenseEdited(selectedExpense) && (
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping shrink-0" />
                   )}
                 </button>
               </div>
 
               {/* Modal Body */}
-              <div className="p-6 overflow-y-auto space-y-6 flex-1">
+              <div className="px-4 sm:px-6 py-4 overflow-y-auto thin-scrollbar space-y-5 flex-1">
                 {expenseDrawerTab === 'overview' ? (
                   <>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 text-xs">
-                      <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Paid By</span>
-                        <p className="font-bold text-slate-900 dark:text-white mt-0.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-3 bg-slate-50 dark:bg-[#0f1115] p-3.5 sm:p-4 rounded-2xl border border-slate-200/70 dark:border-slate-800 text-xs">
+                      <div className="min-w-0">
+                        <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Paid By</span>
+                        <p className="font-bold text-slate-900 dark:text-white mt-0.5 truncate">
                           {getPayerName(selectedExpense, members)}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Added By</span>
+                      <div className="min-w-0">
+                        <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Added By</span>
                         <p className="font-bold text-indigo-700 dark:text-indigo-300 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span>{getAddedByName(selectedExpense, members)}</span>
+                          <span className="truncate">{getAddedByName(selectedExpense, members)}</span>
                           {(selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() &&
                            (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() &&
                            (selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() !==
                            (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() && (
-                            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 shrink-0">
                               Creator
                             </span>
                           )}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Payment Method</span>
+                      <div className="min-w-0">
+                        <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Payment Method</span>
                         <p className="font-bold text-slate-900 dark:text-white mt-0.5">
                           {selectedExpense.paymentMethod || 'UPI'}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Split Type</span>
+                      <div className="min-w-0">
+                        <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Split Type</span>
                         <p className="font-bold text-slate-900 dark:text-white capitalize mt-0.5">
                           {selectedExpense.splitType || 'Equal'}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Expense Date &amp; Time</span>
-                        <p className="font-bold text-slate-900 dark:text-white mt-0.5">
+                      <div className="min-w-0">
+                        <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Expense Date</span>
+                        <p className="font-bold text-slate-900 dark:text-white mt-0.5 text-[11.5px] sm:text-xs leading-snug">
                           {new Date(selectedExpense.date || selectedExpense.createdAt).toLocaleString([], {
                             day: '2-digit',
                             month: 'short',
@@ -1558,17 +1564,31 @@ const EnterpriseGroupReport = React.forwardRef(({
                           })}
                         </p>
                       </div>
-                      <div>
-                        <span className="text-slate-400 font-bold uppercase text-[10px]">Recorded On</span>
-                        <p className="font-bold text-slate-900 dark:text-white mt-0.5">
-                          {new Date(selectedExpense.createdAt).toLocaleString()}
+                      <div className="min-w-0">
+                        <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Recorded On</span>
+                        <p className="font-bold text-slate-900 dark:text-white mt-0.5 text-[11.5px] sm:text-xs leading-snug">
+                          {new Date(selectedExpense.createdAt).toLocaleString([], {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true
+                          })}
                         </p>
                       </div>
                       {selectedExpense.updatedAt && (
-                        <div>
-                          <span className="text-slate-400 font-bold uppercase text-[10px]">Last Modified</span>
-                          <p className="font-bold text-slate-900 dark:text-white mt-0.5">
-                            {new Date(selectedExpense.updatedAt).toLocaleString()}
+                        <div className="col-span-2 sm:col-span-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 dark:border-slate-800/70 min-w-0">
+                          <span className="text-slate-400 font-black uppercase tracking-wider text-[10px] block">Last Modified</span>
+                          <p className="font-bold text-slate-900 dark:text-white mt-0.5 text-[11.5px] sm:text-xs leading-snug">
+                            {new Date(selectedExpense.updatedAt).toLocaleString([], {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true
+                            })}
                           </p>
                         </div>
                       )}
@@ -1778,8 +1798,8 @@ const EnterpriseGroupReport = React.forwardRef(({
               </div>
 
               {/* Modal Footer Actions */}
-              <div className="p-4 px-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-2">
+              <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-[#111318] flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
                   {(isAdmin || (selectedExpense.paidBy?._id || selectedExpense.paidBy || '').toString() === (currentUser?._id || '').toString() || (selectedExpense.addedBy?._id || selectedExpense.addedBy || '').toString() === (currentUser?._id || '').toString()) && (
                     <>
                       <button
@@ -1789,9 +1809,11 @@ const EnterpriseGroupReport = React.forwardRef(({
                           setSelectedExpense(null);
                           if (onEditExpense) onEditExpense(exp);
                         }}
-                        className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-bold transition-all border border-amber-200 dark:border-amber-900 flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 sm:px-3.5 py-2 min-h-[38px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-bold transition-all border border-amber-200 dark:border-amber-900 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
-                        <Edit3 size={13} /> Edit Expense
+                        <Edit3 size={13} className="shrink-0" />
+                        <span className="sm:hidden">Edit</span>
+                        <span className="hidden sm:inline">Edit Expense</span>
                       </button>
                       <button
                         type="button"
@@ -1800,9 +1822,9 @@ const EnterpriseGroupReport = React.forwardRef(({
                           setSelectedExpense(null);
                           if (onDeleteExpense) onDeleteExpense(expId);
                         }}
-                        className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-bold transition-all border border-rose-200 dark:border-rose-900 flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 sm:px-3.5 py-2 min-h-[38px] bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-bold transition-all border border-rose-200 dark:border-rose-900 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
-                        <Trash2 size={13} /> Delete
+                        <Trash2 size={13} className="shrink-0" /> Delete
                       </button>
                     </>
                   )}
@@ -1811,7 +1833,7 @@ const EnterpriseGroupReport = React.forwardRef(({
                 <button
                   type="button"
                   onClick={() => setSelectedExpense(null)}
-                  className="px-5 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-xl text-xs font-bold transition-all cursor-pointer"
+                  className="px-4 sm:px-5 py-2 min-h-[38px] bg-slate-200/80 hover:bg-slate-300/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Close
                 </button>

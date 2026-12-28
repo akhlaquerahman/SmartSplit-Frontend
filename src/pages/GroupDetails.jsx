@@ -1300,7 +1300,7 @@ const GroupDetails = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                   <div className="sm:col-span-7">
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                      Description *
+                      Description<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                     </label>
                     <input
                       type="text"
@@ -1326,7 +1326,7 @@ const GroupDetails = () => {
                 {/* Paid By (Custom Enterprise Member Select) */}
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                    Paid By *
+                    Paid By<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                   </label>
                   <EnterpriseMemberSelect
                     options={activeGroup.members
@@ -1352,7 +1352,7 @@ const GroupDetails = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                   <div className="sm:col-span-7">
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                      Amount *
+                      Amount<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                     </label>
                     <div className="relative">
                       <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm pointer-events-none">
@@ -1435,7 +1435,7 @@ const GroupDetails = () => {
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                        Participants
+                        Participants<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                       </p>
                       <p className="text-[10.5px] text-slate-400">
                         {selectedParticipants.length} of {activeGroup.members.length} selected
@@ -1505,7 +1505,7 @@ const GroupDetails = () => {
                     <div className="rounded-2xl bg-slate-50 dark:bg-[#0f1115] p-3 border border-slate-200 dark:border-slate-800 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                          Custom Shares
+                          Custom Shares<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                         </p>
                         <span
                           className={cn(
@@ -1764,7 +1764,7 @@ const GroupDetails = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2 sm:gap-2.5">
                   <div className="min-w-0">
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                      Who is paying?
+                      Who is paying?<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                     </label>
                     <EnterpriseMemberSelect
                       options={activeGroup.members
@@ -1808,7 +1808,7 @@ const GroupDetails = () => {
 
                   <div className="min-w-0">
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
-                      Give money to
+                      Give money to<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                     </label>
                     <EnterpriseMemberSelect
                       options={activeGroup.members
@@ -1838,7 +1838,7 @@ const GroupDetails = () => {
                   <div className="sm:col-span-7">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        Amount
+                        Amount<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>
                       </label>
                       {settlementSuggestion.suggestedAmount > 0 && (
                         <div className="flex items-center gap-1.5">
@@ -2387,7 +2387,7 @@ const GroupDetails = () => {
 
               <form onSubmit={handleUpdateGroup} className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Group Name</label>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Group Name<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span></label>
                   <input
                     type="text"
                     required
@@ -2453,7 +2453,7 @@ const GroupDetails = () => {
               <form onSubmit={handleSaveEditExpense} className="space-y-4 overflow-y-auto pr-1 max-h-[calc(100vh-14rem)]">
                 <div>
                   <label className="block text-sm font-medium mb-1 flex items-center gap-1">
-                    Description <Info size={14} className="text-slate-300" />
+                    Description<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span> <Info size={14} className="text-slate-300" />
                   </label>
                   <input
                     type="text"
@@ -2465,7 +2465,7 @@ const GroupDetails = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Paid By</label>
+                  <label className="block text-sm font-medium mb-1">Paid By<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span></label>
                   <select
                     value={editExpenseForm.paidBy}
                     onChange={(e) => setEditExpenseForm({ ...editExpenseForm, paidBy: e.target.value })}
@@ -2483,7 +2483,7 @@ const GroupDetails = () => {
                 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">Amount (Rs.)</label>
+                    <label className="block text-sm font-medium mb-1">Amount (Rs.)<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span></label>
                     <input
                       type="number"
                       step="0.01"
@@ -2527,7 +2527,7 @@ const GroupDetails = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">Expense Date</label>
+                    <label className="block text-sm font-medium mb-1">Expense Date<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span></label>
                     <input
                       type="date"
                       value={editExpenseForm.date}
@@ -2538,7 +2538,7 @@ const GroupDetails = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-1 flex items-center justify-between gap-2">
-                      <span>Expense Time</span>
+                      <span>Expense Time<span className="text-rose-500 ml-0.5" aria-hidden="true">*</span></span>
                       {editExpenseForm.date && editExpenseForm.time && (
                         <span className="text-[11px] font-semibold text-primary-600 dark:text-primary-400">
                           {new Date(`${editExpenseForm.date}T${editExpenseForm.time}:00`).toLocaleTimeString([], {
