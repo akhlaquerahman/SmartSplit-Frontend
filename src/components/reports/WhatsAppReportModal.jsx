@@ -12,7 +12,10 @@ import {
   Phone,
   ShieldCheck,
   Lock,
-  ExternalLink
+  ExternalLink,
+  Plus,
+  Check,
+  RotateCcw
 } from 'lucide-react';
 import api from '../../utils/api';
 
@@ -101,13 +104,20 @@ const WhatsAppReportModal = ({
 
   const [countryCode, setCountryCode] = useState('+91');
   const [phoneNumber, setPhoneNumber] = useState('');
+  // Selected recipients: [{ id, e164, rawPhone, countryCode, name }]
+  const [selectedRecipients, setSelectedRecipients] = useState([]);
+  // Per-recipient dispatch status map: { [e164]: { status: 'pending'|'sending'|'sent'|'error', error?: string, messageId?: string } }
+  const [deliveryStatus, setDeliveryStatus] = useState({});
+  const [sendProgress, setSendProgress] = useState({ current: 0, total: 0 });
   const [note, setNote] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
   const [gatewayStatus, setGatewayStatus] = useState({
     loading: true,
     configured: true,
-    connected: true,
+    connected: false,
+    status: 'connecting',
+    hasSavedSession: false,
     provider: null,
     unreachableReason: null
   });
@@ -139,39 +149,72 @@ const WhatsAppReportModal = ({
     if (!modalData) return;
     setNote('');
     setStatusMessage(null);
+    setSelectedRecipients([]);
+    setDeliveryStatus({});
+    setSendProgress({ current: 0, total: 0 });
+    setPhoneNumber('');
 
     let active = true;
-    setGatewayStatus((prev) => ({ ...prev, loading: true }));
-    api
-      .get('/groups/whatsapp-status')
-      .then((res) => {
+    let pollTimer = null;
+
+    const checkGateway = async (isInitial = false) => {
+      if (isInitial) {
+        setGatewayStatus((prev) => ({
+          ...prev,
+          loading: true,
+          unreachableReason: null
+        }));
+      }
+
+      try {
+        const res = await api.get('/groups/whatsapp-status');
         if (!active) return;
         const data = res.data || {};
+        const connected = Boolean(data.connected);
+        const rawStatus = data.status || (connected ? 'connected' : 'disconnected');
+        const hasSavedSession = Boolean(data.hasSavedSession);
+
         setGatewayStatus({
           loading: false,
           configured: Boolean(data.configured),
-          connected: Boolean(data.connected),
+          connected,
+          status: rawStatus,
+          hasSavedSession,
           provider: data.provider || null,
           unreachableReason: null
         });
-      })
-      .catch((err) => {
+
+        // Auto-poll every 2s until connected so saved sessions flip online automatically
+        if (!connected && (rawStatus === 'connecting' || hasSavedSession || !data.configured)) {
+          pollTimer = setTimeout(() => checkGateway(false), 2000);
+        }
+      } catch (err) {
         if (!active) return;
-        const status = err?.response?.status;
+        const statusCode = err?.response?.status;
         setGatewayStatus({
           loading: false,
           configured: false,
           connected: false,
+          status: 'error',
+          hasSavedSession: false,
           provider: null,
           unreachableReason:
-            status === 404
+            statusCode === 404
               ? 'Backend WhatsApp API route returned 404. Please restart the Backend server.'
               : null
         });
-      });
+
+        if (statusCode !== 404) {
+          pollTimer = setTimeout(() => checkGateway(false), 3000);
+        }
+      }
+    };
+
+    checkGateway(true);
 
     return () => {
       active = false;
+      if (pollTimer) clearTimeout(pollTimer);
     };
   }, [modalData]);
 
@@ -179,52 +222,6 @@ const WhatsAppReportModal = ({
 
   const formattedTarget = formatE164Preview(phoneNumber, countryCode);
   const isTargetValid = /^\+[1-9]\d{7,14}$/.test(formattedTarget);
-
-  const handleOpenWhatsAppWeb = () => {
-    const totalExp = Number(summary?.totalExpense || 0).toFixed(2);
-    const settled = Number(totalSettledAmount || 0).toFixed(2);
-    const pending = Number(summary?.totalOwed || 0).toFixed(2);
-    const lines = [
-      `📊 *SMARTSPLIT FINANCIAL STATEMENT*`,
-      `━━━━━━━━━━━━━━━━━━━━━`,
-      `👤 *Sent By:* ${senderName}`,
-      `🏷️ *Group:* ${groupName}`,
-      `🆔 *Report ID:* ${reportId}`,
-      ``,
-      `💼 *Financial Summary*`,
-      `▪ Total Expenses: *₹${totalExp}*`,
-      `▪ Settled Amount: *₹${settled}*`,
-      `▪ Pending Dues: *₹${pending}*`
-    ];
-    if (memberBalances.length > 0) {
-      lines.push(``, `👥 *Member Net Balances*`);
-      memberBalances.forEach((m) => {
-        const bal = Number(m.netBalance || 0);
-        const label =
-          bal > 0.005
-            ? `+₹${bal.toFixed(2)} (To receive)`
-            : bal < -0.005
-            ? `-₹${Math.abs(bal).toFixed(2)} (To pay)`
-            : '₹0.00 (Settled)';
-        lines.push(`• *${m.user?.name || 'Member'}:* ${label}`);
-      });
-    }
-    if (settlementTransfers.length > 0) {
-      lines.push(``, `🤝 *Who Pays Whom*`);
-      settlementTransfers.forEach((t) => {
-        lines.push(`➡️ ${t.from} ➜ ${t.to}: *₹${t.amount}*`);
-      });
-    }
-    if (note.trim()) {
-      lines.push(``, `📝 *Note:* ${note.trim()}`);
-    }
-    lines.push(``, `🔗 *View Report Online (No Login):*`, shareableReportUrl);
-    const digits = formattedTarget.replace(/\D/g, '');
-    const waUrl = digits && isTargetValid
-      ? `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`
-      : `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-  };
 
   const handleDownloadImageFile = () => {
     if (!modalData?.imageUrl) return;
@@ -236,55 +233,244 @@ const WhatsAppReportModal = ({
     document.body.removeChild(a);
   };
 
-  const handleSelectMemberPhone = (phone) => {
-    setPhoneNumber(phone);
+  const handleToggleMember = (member) => {
+    const e164 = formatE164Preview(member.phone, countryCode);
+    if (!e164 || !/^\+[1-9]\d{7,14}$/.test(e164)) return;
     setStatusMessage(null);
+    setDeliveryStatus((prev) => {
+      const next = { ...prev };
+      delete next[e164];
+      return next;
+    });
+    setSelectedRecipients((prev) => {
+      const exists = prev.some((r) => r.e164 === e164);
+      if (exists) return prev.filter((r) => r.e164 !== e164);
+      return [
+        ...prev,
+        {
+          id: member.id,
+          e164,
+          rawPhone: member.phone,
+          countryCode,
+          name: member.name
+        }
+      ];
+    });
+  };
+
+  const handleSelectAllMembers = () => {
+    setStatusMessage(null);
+    setDeliveryStatus({});
+    const validMembers = memberPhones
+      .map((m) => ({
+        id: m.id,
+        e164: formatE164Preview(m.phone, countryCode),
+        rawPhone: m.phone,
+        countryCode,
+        name: m.name
+      }))
+      .filter((r) => /^\+[1-9]\d{7,14}$/.test(r.e164));
+
+    setSelectedRecipients((prev) => {
+      const map = new Map(prev.map((r) => [r.e164, r]));
+      validMembers.forEach((r) => map.set(r.e164, r));
+      return Array.from(map.values());
+    });
+  };
+
+  const handleClearAllRecipients = () => {
+    setSelectedRecipients([]);
+    setDeliveryStatus({});
+    setSendProgress({ current: 0, total: 0 });
+    setStatusMessage(null);
+  };
+
+  const handleRemoveRecipient = (e164) => {
+    setSelectedRecipients((prev) => prev.filter((r) => r.e164 !== e164));
+    setDeliveryStatus((prev) => {
+      const next = { ...prev };
+      delete next[e164];
+      return next;
+    });
+  };
+
+  const handleAddCustomNumber = () => {
+    const trimmed = phoneNumber.trim();
+    if (!trimmed || !isTargetValid) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Enter a valid 10-digit WhatsApp number or full international number (e.g. +91 9876543210).'
+      });
+      return;
+    }
+    const alreadyAdded = selectedRecipients.some((r) => r.e164 === formattedTarget);
+    if (alreadyAdded) {
+      setPhoneNumber('');
+      setStatusMessage({
+        type: 'error',
+        text: `${formattedTarget} is already added in the recipient list.`
+      });
+      return;
+    }
+    const matchedMember = memberPhones.find(
+      (m) => formatE164Preview(m.phone, countryCode) === formattedTarget
+    );
+    setSelectedRecipients((prev) => [
+      ...prev,
+      {
+        id: matchedMember?.id || formattedTarget,
+        e164: formattedTarget,
+        rawPhone: trimmed,
+        countryCode,
+        name: matchedMember?.name || null
+      }
+    ]);
+    setPhoneNumber('');
+    setStatusMessage(null);
+  };
+
+  const dispatchToBatch = async (recipients) => {
+    if (!recipients.length) return;
+    setIsSending(true);
+    setStatusMessage(null);
+    setSendProgress({ current: 0, total: recipients.length });
+
+    const initialMap = {};
+    recipients.forEach((r) => {
+      initialMap[r.e164] = { status: 'pending' };
+    });
+    setDeliveryStatus((prev) => ({ ...prev, ...initialMap }));
+
+    const endpoint = publicReportId
+      ? `/groups/report/${encodeURIComponent(publicReportId)}/send-whatsapp`
+      : `/groups/${group._id}/send-report-whatsapp`;
+
+    let sentCount = 0;
+    let failCount = 0;
+
+    for (let idx = 0; idx < recipients.length; idx += 1) {
+      const target = recipients[idx];
+      setSendProgress({ current: idx + 1, total: recipients.length });
+      setDeliveryStatus((prev) => ({
+        ...prev,
+        [target.e164]: { status: 'sending' }
+      }));
+
+      try {
+        const response = await api.post(endpoint, {
+          phoneNumber: target.rawPhone || target.e164,
+          countryCode: target.countryCode || countryCode,
+          note: note.trim(),
+          imageBase64: modalData.imageUrl,
+          reportId
+        });
+        sentCount += 1;
+        setDeliveryStatus((prev) => ({
+          ...prev,
+          [target.e164]: {
+            status: 'sent',
+            messageId: response.data?.messageId || null
+          }
+        }));
+      } catch (err) {
+        failCount += 1;
+        const errData = err.response?.data || {};
+        setDeliveryStatus((prev) => ({
+          ...prev,
+          [target.e164]: {
+            status: 'error',
+            error: errData.message || err.message || 'Failed to deliver'
+          }
+        }));
+      }
+
+      // Brief polite spacing between rapid multi-recipient Baileys sends
+      if (idx < recipients.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    }
+
+    setIsSending(false);
+    if (failCount === 0) {
+      setStatusMessage({
+        type: 'success',
+        text:
+          sentCount === 1
+            ? `Report image delivered to ${recipients[0].name || recipients[0].e164} on WhatsApp!`
+            : `Report image delivered to all ${sentCount} recipients on WhatsApp!`
+      });
+    } else if (sentCount > 0) {
+      setStatusMessage({
+        type: 'error',
+        text: `Delivered to ${sentCount} of ${recipients.length} recipients (${failCount} failed). Use Retry Failed below.`
+      });
+    } else {
+      setStatusMessage({
+        type: 'error',
+        text: `Failed to deliver to ${failCount === 1 ? recipients[0].e164 : `all ${failCount} recipients`}. Check the error badge below.`
+      });
+    }
   };
 
   const handleSendWhatsApp = async (e) => {
     e.preventDefault();
-    if (!phoneNumber.trim() || !isTargetValid) {
+    if (isSending) return;
+
+    // Build effective batch (include typed valid number if user forgot to click "+ Add")
+    let batch = [...selectedRecipients];
+    if (phoneNumber.trim()) {
+      if (!isTargetValid) {
+        setStatusMessage({
+          type: 'error',
+          text: 'Please enter a valid 10-digit WhatsApp number or full international number (e.g. +91 9876543210).'
+        });
+        return;
+      }
+      if (!batch.some((r) => r.e164 === formattedTarget)) {
+        const matchedMember = memberPhones.find(
+          (m) => formatE164Preview(m.phone, countryCode) === formattedTarget
+        );
+        const newRecipient = {
+          id: matchedMember?.id || formattedTarget,
+          e164: formattedTarget,
+          rawPhone: phoneNumber.trim(),
+          countryCode,
+          name: matchedMember?.name || null
+        };
+        batch = [...batch, newRecipient];
+        setSelectedRecipients(batch);
+        setPhoneNumber('');
+      }
+    }
+
+    if (batch.length === 0) {
       setStatusMessage({
         type: 'error',
-        text: 'Please enter a valid 10-digit WhatsApp number or full international number (e.g. +91 9876543210).'
+        text: 'Please select at least one group member or enter a WhatsApp number.'
       });
       return;
     }
 
-    setIsSending(true);
-    setStatusMessage(null);
-
-    try {
-      const endpoint = publicReportId
-        ? `/groups/report/${encodeURIComponent(publicReportId)}/send-whatsapp`
-        : `/groups/${group._id}/send-report-whatsapp`;
-
-      const response = await api.post(endpoint, {
-        phoneNumber: phoneNumber.trim(),
-        countryCode,
-        note: note.trim(),
-        imageBase64: modalData.imageUrl,
-        reportId
-      });
-
-      const data = response.data || {};
-      setStatusMessage({
-        type: 'success',
-        text: data.message || `Report image delivered to ${data.recipient || formattedTarget} on WhatsApp!`,
-        meta: data.messageId ? `Message ID: ${data.messageId}` : null
-      });
-    } catch (err) {
-      const errData = err.response?.data || {};
-      setStatusMessage({
-        type: 'error',
-        text: errData.message || err.message || 'Failed to send report image on WhatsApp.'
-      });
-    } finally {
-      setIsSending(false);
-    }
+    await dispatchToBatch(batch);
   };
 
+  const failedRecipients = selectedRecipients.filter(
+    (r) => deliveryStatus[r.e164]?.status === 'error'
+  );
+  const allMembersSelected =
+    memberPhones.length > 0 &&
+    memberPhones.every((m) =>
+      selectedRecipients.some((r) => r.e164 === formatE164Preview(m.phone, countryCode))
+    );
+  const effectiveRecipientCount =
+    selectedRecipients.length +
+    (phoneNumber.trim() && isTargetValid && !selectedRecipients.some((r) => r.e164 === formattedTarget) ? 1 : 0);
+
   const isGatewayReady = gatewayStatus.configured && gatewayStatus.connected;
+  const isGatewayReconnecting =
+    !isGatewayReady &&
+    !gatewayStatus.unreachableReason &&
+    (gatewayStatus.loading || gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession);
 
   return (
     <AnimatePresence>
@@ -313,14 +499,19 @@ const WhatsAppReportModal = ({
                   </h3>
                   {!gatewayStatus.loading && (
                     <span
-                      className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0 ${
+                      className={`text-[8px] sm:text-[9px] font-black uppercase tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full border shrink-0 inline-flex items-center gap-1 ${
                         isGatewayReady
                           ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                          : isGatewayReconnecting
+                          ? 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
                           : 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                       }`}
                     >
+                      {isGatewayReconnecting && <Loader2 size={9} className="animate-spin" />}
                       {isGatewayReady
                         ? 'Auto-Dispatch Ready'
+                        : isGatewayReconnecting
+                        ? 'Connecting...'
                         : gatewayStatus.unreachableReason
                         ? 'Restart Needed'
                         : 'Gateway Offline'}
@@ -371,8 +562,21 @@ const WhatsAppReportModal = ({
               </motion.div>
             )}
 
+            {/* Reconnecting Notice (Auto-restoring linked session) */}
+            {!gatewayStatus.loading && isGatewayReconnecting && (
+              <div className="p-3 rounded-2xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 text-xs text-blue-900 dark:text-blue-200 flex items-center gap-2.5">
+                <Loader2 size={16} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+                <div>
+                  <p className="font-extrabold">Auto-Connecting Linked WhatsApp...</p>
+                  <p className="text-[11px] opacity-90 mt-0.5">
+                    Restoring your saved WhatsApp session automatically. Send will unlock in a moment.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Offline Notice (No QR/Unlink controls exposed to users) */}
-            {!gatewayStatus.loading && !isGatewayReady && (
+            {!gatewayStatus.loading && !isGatewayReady && !isGatewayReconnecting && (
               <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200 flex items-start justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
@@ -402,11 +606,16 @@ const WhatsAppReportModal = ({
               </div>
             )}
 
-            {/* Recipient WhatsApp Number */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
+            {/* Recipient WhatsApp Numbers (Multi-Select + Custom Add) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Recipient WhatsApp Number <span className="text-rose-500">*</span>
+                  Recipients <span className="text-rose-500">*</span>
+                  {selectedRecipients.length > 0 && (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-black normal-case">
+                      {selectedRecipients.length} selected
+                    </span>
+                  )}
                 </label>
                 {formattedTarget && (
                   <span
@@ -416,7 +625,7 @@ const WhatsAppReportModal = ({
                         : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
                     }`}
                   >
-                    {isTargetValid ? `Ready: ${formattedTarget}` : 'Invalid format'}
+                    {isTargetValid ? `Valid: ${formattedTarget}` : 'Invalid format'}
                   </span>
                 )}
               </div>
@@ -439,43 +648,152 @@ const WhatsAppReportModal = ({
                   <Phone size={14} className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                   <input
                     type="tel"
-                    required
-                    placeholder="WhatsApp no. (e.g. 9876543210)"
+                    placeholder="Add WhatsApp no. (e.g. 9876543210)"
                     value={phoneNumber}
                     onChange={(e) => {
                       setPhoneNumber(e.target.value);
                       setStatusMessage(null);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && phoneNumber.trim()) {
+                        e.preventDefault();
+                        handleAddCustomNumber();
+                      }
+                    }}
                     className="w-full pl-8 sm:pl-9 pr-3 py-2 sm:py-2.5 text-xs font-semibold bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-emerald-500 focus:bg-white dark:focus:bg-slate-800 transition-all shadow-2xs"
                   />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddCustomNumber}
+                  disabled={!phoneNumber.trim() || !isTargetValid || isSending}
+                  className="px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                  title="Add number to recipient queue"
+                >
+                  <Plus size={13} strokeWidth={2.75} />
+                  <span>Add</span>
+                </button>
               </div>
             </div>
 
-            {/* Member Quick-Fill Chips */}
+            {/* Member Multi-Select Chips */}
             {memberPhones.length > 0 && (
               <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1">
-                  <Users size={12} /> Quick-fill Group Member:
-                </span>
-                <div className="flex flex-wrap gap-1.5 max-h-[72px] overflow-y-auto">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                    <Users size={12} /> Select Group Members:
+                  </span>
+                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      disabled={isSending || allMembersSelected}
+                      onClick={handleSelectAllMembers}
+                      className="text-emerald-600 dark:text-emerald-400 hover:underline disabled:opacity-40 cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    {selectedRecipients.length > 0 && (
+                      <>
+                        <span className="text-slate-300 dark:text-slate-700">|</span>
+                        <button
+                          type="button"
+                          disabled={isSending}
+                          onClick={handleClearAllRecipients}
+                          className="text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer disabled:opacity-40"
+                        >
+                          Clear
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 max-h-[82px] overflow-y-auto">
                   {memberPhones.map((m) => {
-                    const isSelected =
-                      formatE164Preview(m.phone, countryCode) === formattedTarget && Boolean(formattedTarget);
+                    const e164 = formatE164Preview(m.phone, countryCode);
+                    const isSelected = selectedRecipients.some((r) => r.e164 === e164);
+                    const dStatus = deliveryStatus[e164]?.status;
                     return (
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => handleSelectMemberPhone(m.phone)}
-                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer border ${
-                          isSelected
+                        disabled={isSending}
+                        onClick={() => handleToggleMember(m)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer border disabled:opacity-70 ${
+                          dStatus === 'sent'
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                            : dStatus === 'error'
+                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                            : isSelected
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-700'
                         }`}
                       >
-                        <span className="truncate max-w-[90px]">{m.name}</span>
+                        {dStatus === 'sending' ? (
+                          <Loader2 size={10} className="animate-spin shrink-0" />
+                        ) : isSelected ? (
+                          <Check size={10} strokeWidth={3} className="shrink-0" />
+                        ) : null}
+                        <span className="truncate max-w-[96px]">{m.name}</span>
                         <span className="text-[9px] opacity-75 font-mono">({m.phone})</span>
                       </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Selected Recipients Queue & Live Delivery Status */}
+            {selectedRecipients.length > 0 && (
+              <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Dispatch Queue ({selectedRecipients.length})
+                  </span>
+                  {failedRecipients.length > 0 && !isSending && (
+                    <button
+                      type="button"
+                      onClick={() => dispatchToBatch(failedRecipients)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      <RotateCcw size={10} /> Retry Failed ({failedRecipients.length})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5 max-h-[84px] overflow-y-auto">
+                  {selectedRecipients.map((r) => {
+                    const info = deliveryStatus[r.e164];
+                    const st = info?.status;
+                    return (
+                      <span
+                        key={r.e164}
+                        title={info?.error || r.e164}
+                        className={`inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-full text-[10px] font-bold border ${
+                          st === 'sent'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : st === 'error'
+                            ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                            : st === 'sending'
+                            ? 'bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {st === 'sending' && <Loader2 size={10} className="animate-spin shrink-0" />}
+                        {st === 'sent' && <CheckCircle2 size={10} className="shrink-0" />}
+                        {st === 'error' && <AlertCircle size={10} className="shrink-0" />}
+                        <span className="max-w-[115px] truncate">{r.name || r.e164}</span>
+                        {r.name && <span className="font-mono text-[9px] opacity-70">{r.e164}</span>}
+                        {!isSending && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecipient(r.e164)}
+                            className="p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                            aria-label={`Remove ${r.name || r.e164}`}
+                          >
+                            <X size={10} strokeWidth={2.5} />
+                          </button>
+                        )}
+                      </span>
                     );
                   })}
                 </div>
@@ -622,28 +940,25 @@ const WhatsAppReportModal = ({
                   Close
                 </button>
                 <button
-                  type="button"
-                  onClick={handleOpenWhatsAppWeb}
-                  className="px-3 sm:px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                  title="Open WhatsApp Web with Report ID link"
-                >
-                  <ExternalLink size={13} />
-                  <span>WA Web</span>
-                </button>
-                <button
                   type="submit"
-                  disabled={isSending || !isGatewayReady}
+                  disabled={isSending || !isGatewayReady || effectiveRecipientCount === 0}
                   className="flex-1 sm:flex-initial px-3.5 sm:px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-[11px] sm:text-xs font-black transition-all shadow-md shadow-emerald-600/30 active:scale-95 flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
                 >
                   {isSending ? (
                     <>
                       <Loader2 size={14} className="animate-spin shrink-0" />
-                      <span>Sending...</span>
+                      <span>
+                        Sending {sendProgress.current}/{sendProgress.total}...
+                      </span>
                     </>
                   ) : (
                     <>
                       <Send size={14} className="shrink-0" />
-                      <span>Send on WhatsApp</span>
+                      <span>
+                        {effectiveRecipientCount > 1
+                          ? `Send to ${effectiveRecipientCount} Recipients`
+                          : 'Send on WhatsApp'}
+                      </span>
                     </>
                   )}
                 </button>

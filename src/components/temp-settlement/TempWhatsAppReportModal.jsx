@@ -11,7 +11,10 @@ import {
   Users,
   Phone,
   Lock,
-  ExternalLink
+  ExternalLink,
+  Plus,
+  Check,
+  RotateCcw
 } from 'lucide-react';
 import api from '../../utils/api';
 import { generateWhatsAppStatementImage } from '../../utils/whatsappReportImage';
@@ -68,6 +71,9 @@ const TempWhatsAppReportModal = ({
   const navigate = useNavigate();
   const [countryCode, setCountryCode] = useState('+91');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [selectedRecipients, setSelectedRecipients] = useState([]);
+  const [deliveryStatus, setDeliveryStatus] = useState({});
+  const [sendProgress, setSendProgress] = useState({ current: 0, total: 0 });
   const [note, setNote] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isDownloadingPng, setIsDownloadingPng] = useState(false);
@@ -75,7 +81,9 @@ const TempWhatsAppReportModal = ({
   const [gatewayStatus, setGatewayStatus] = useState({
     loading: true,
     connected: false,
-    configured: false
+    configured: false,
+    status: 'connecting',
+    hasSavedSession: false
   });
 
   const tripId = trip?._id || trip?.id;
@@ -93,25 +101,52 @@ const TempWhatsAppReportModal = ({
     if (!isOpen) return;
     setStatusMessage(null);
     setNote('');
+    setSelectedRecipients([]);
+    setDeliveryStatus({});
+    setSendProgress({ current: 0, total: 0 });
+    setPhoneNumber('');
     let active = true;
-    const checkStatus = async () => {
-      setGatewayStatus({ loading: true, connected: false, configured: false });
+    let pollTimer = null;
+
+    const checkStatus = async (isInitial = false) => {
+      if (isInitial) {
+        setGatewayStatus((prev) => ({ ...prev, loading: true }));
+      }
       try {
         const { data } = await api.get('/groups/whatsapp-status');
         if (!active) return;
+        const connected = Boolean(data?.connected);
+        const rawStatus = data?.status || (connected ? 'connected' : 'disconnected');
+        const hasSavedSession = Boolean(data?.hasSavedSession);
+
         setGatewayStatus({
           loading: false,
-          connected: Boolean(data?.connected),
-          configured: Boolean(data?.configured)
+          connected,
+          configured: Boolean(data?.configured),
+          status: rawStatus,
+          hasSavedSession
         });
+
+        if (!connected && (rawStatus === 'connecting' || hasSavedSession || !data?.configured)) {
+          pollTimer = setTimeout(() => checkStatus(false), 2000);
+        }
       } catch {
         if (!active) return;
-        setGatewayStatus({ loading: false, connected: false, configured: false });
+        setGatewayStatus({
+          loading: false,
+          connected: false,
+          configured: false,
+          status: 'error',
+          hasSavedSession: false
+        });
+        pollTimer = setTimeout(() => checkStatus(false), 3000);
       }
     };
-    checkStatus();
+
+    checkStatus(true);
     return () => {
       active = false;
+      if (pollTimer) clearTimeout(pollTimer);
     };
   }, [isOpen]);
 
@@ -200,43 +235,169 @@ const TempWhatsAppReportModal = ({
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const handleSendDirect = async (e) => {
-    e.preventDefault();
-    if (!phoneNumber.trim()) {
-      setStatusMessage({ type: 'error', text: 'Please enter a valid WhatsApp number.' });
+  const normalizeDigitsToE164 = (raw, cc) => {
+    const d = formatDigitsForWaMe(raw, cc);
+    return d ? `+${d}` : '';
+  };
+
+  const handleToggleTempMember = (member) => {
+    const e164 = normalizeDigitsToE164(member.phone, countryCode);
+    if (!e164 || !/^\+[1-9]\d{7,14}$/.test(e164)) return;
+    setStatusMessage(null);
+    setDeliveryStatus((prev) => {
+      const next = { ...prev };
+      delete next[e164];
+      return next;
+    });
+    setSelectedRecipients((prev) => {
+      if (prev.some((r) => r.e164 === e164)) return prev.filter((r) => r.e164 !== e164);
+      return [...prev, { id: member.id, e164, rawPhone: member.phone, countryCode, name: member.name }];
+    });
+  };
+
+  const handleSelectAllTempMembers = () => {
+    setStatusMessage(null);
+    setDeliveryStatus({});
+    const valid = memberPhones
+      .map((m) => ({
+        id: m.id,
+        e164: normalizeDigitsToE164(m.phone, countryCode),
+        rawPhone: m.phone,
+        countryCode,
+        name: m.name
+      }))
+      .filter((r) => /^\+[1-9]\d{7,14}$/.test(r.e164));
+    setSelectedRecipients((prev) => {
+      const map = new Map(prev.map((r) => [r.e164, r]));
+      valid.forEach((r) => map.set(r.e164, r));
+      return Array.from(map.values());
+    });
+  };
+
+  const handleAddTempCustomNumber = () => {
+    const e164 = normalizeDigitsToE164(phoneNumber, countryCode);
+    if (!phoneNumber.trim() || !/^\+[1-9]\d{7,14}$/.test(e164)) {
+      setStatusMessage({ type: 'error', text: 'Enter a valid WhatsApp number (e.g. 9876543210).' });
+      return;
+    }
+    if (selectedRecipients.some((r) => r.e164 === e164)) {
+      setPhoneNumber('');
+      setStatusMessage({ type: 'error', text: `${e164} is already in the queue.` });
+      return;
+    }
+    const matched = memberPhones.find((m) => normalizeDigitsToE164(m.phone, countryCode) === e164);
+    setSelectedRecipients((prev) => [
+      ...prev,
+      { id: matched?.id || e164, e164, rawPhone: phoneNumber.trim(), countryCode, name: matched?.name || null }
+    ]);
+    setPhoneNumber('');
+    setStatusMessage(null);
+  };
+
+  const dispatchTempBatch = async (recipients) => {
+    if (!recipients.length) return;
+    setIsSending(true);
+    setStatusMessage(null);
+    setSendProgress({ current: 0, total: recipients.length });
+
+    let imageBase64 = '';
+    try {
+      const { blob } = await buildImageBlob();
+      imageBase64 = await blobToBase64(blob);
+    } catch (err) {
+      setIsSending(false);
+      setStatusMessage({ type: 'error', text: err?.message || 'Could not generate report image.' });
       return;
     }
 
-    setIsSending(true);
-    setStatusMessage(null);
-    try {
-      const { blob } = await buildImageBlob();
-      const imageBase64 = await blobToBase64(blob);
-      const endpoint = publicReportId
-        ? `/temp-trips/report/${encodeURIComponent(publicReportId)}/send-whatsapp`
-        : `/temp-trips/${tripId}/send-report-whatsapp`;
+    const endpoint = publicReportId
+      ? `/temp-trips/report/${encodeURIComponent(publicReportId)}/send-whatsapp`
+      : `/temp-trips/${tripId}/send-report-whatsapp`;
 
-      const { data } = await api.post(endpoint, {
-        phoneNumber: phoneNumber.trim(),
-        countryCode,
-        note: note.trim(),
-        imageBase64
-      });
+    let sentCount = 0;
+    let failCount = 0;
 
+    for (let idx = 0; idx < recipients.length; idx += 1) {
+      const target = recipients[idx];
+      setSendProgress({ current: idx + 1, total: recipients.length });
+      setDeliveryStatus((prev) => ({ ...prev, [target.e164]: { status: 'sending' } }));
+
+      try {
+        await api.post(endpoint, {
+          phoneNumber: target.rawPhone || target.e164,
+          countryCode: target.countryCode || countryCode,
+          note: note.trim(),
+          imageBase64
+        });
+        sentCount += 1;
+        setDeliveryStatus((prev) => ({ ...prev, [target.e164]: { status: 'sent' } }));
+      } catch (err) {
+        failCount += 1;
+        setDeliveryStatus((prev) => ({
+          ...prev,
+          [target.e164]: { status: 'error', error: err.response?.data?.message || err.message || 'Failed' }
+        }));
+      }
+
+      if (idx < recipients.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    }
+
+    setIsSending(false);
+    if (failCount === 0) {
       setStatusMessage({
         type: 'success',
-        text: data?.message || 'Report sent on WhatsApp successfully!'
+        text: sentCount === 1
+          ? `Report delivered to ${recipients[0].name || recipients[0].e164} on WhatsApp!`
+          : `Report delivered to all ${sentCount} recipients on WhatsApp!`
       });
-      setTimeout(() => onClose(), 2200);
-    } catch (err) {
+    } else if (sentCount > 0) {
       setStatusMessage({
         type: 'error',
-        text: err.response?.data?.message || err.message || 'Failed to send report on WhatsApp.'
+        text: `Delivered to ${sentCount} of ${recipients.length} (${failCount} failed). Use Retry Failed below.`
       });
-    } finally {
-      setIsSending(false);
+    } else {
+      setStatusMessage({
+        type: 'error',
+        text: `Failed to deliver to ${failCount === 1 ? recipients[0].e164 : `all ${failCount} recipients`}.`
+      });
     }
   };
+
+  const handleSendDirect = async (e) => {
+    e.preventDefault();
+    if (isSending) return;
+
+    let batch = [...selectedRecipients];
+    if (phoneNumber.trim()) {
+      const e164 = normalizeDigitsToE164(phoneNumber, countryCode);
+      if (!/^\+[1-9]\d{7,14}$/.test(e164)) {
+        setStatusMessage({ type: 'error', text: 'Please enter a valid WhatsApp number.' });
+        return;
+      }
+      if (!batch.some((r) => r.e164 === e164)) {
+        const matched = memberPhones.find((m) => normalizeDigitsToE164(m.phone, countryCode) === e164);
+        batch.push({ id: matched?.id || e164, e164, rawPhone: phoneNumber.trim(), countryCode, name: matched?.name || null });
+        setSelectedRecipients(batch);
+        setPhoneNumber('');
+      }
+    }
+
+    if (batch.length === 0) {
+      setStatusMessage({ type: 'error', text: 'Select at least one member or enter a WhatsApp number.' });
+      return;
+    }
+
+    await dispatchTempBatch(batch);
+  };
+
+  const failedTempRecipients = selectedRecipients.filter((r) => deliveryStatus[r.e164]?.status === 'error');
+  const typedE164 = normalizeDigitsToE164(phoneNumber, countryCode);
+  const typedValid = /^\+[1-9]\d{7,14}$/.test(typedE164);
+  const effectiveTempCount =
+    selectedRecipients.length +
+    (phoneNumber.trim() && typedValid && !selectedRecipients.some((r) => r.e164 === typedE164) ? 1 : 0);
 
   return (
     <AnimatePresence>
@@ -260,17 +421,29 @@ const TempWhatsAppReportModal = ({
                   <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                     Send Report on WhatsApp
                   </h2>
-                  {!gatewayStatus.loading && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
-                        gatewayStatus.connected
-                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                          : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
-                      }`}
-                    >
-                      {gatewayStatus.connected ? 'Gateway Online' : 'Gateway Offline'}
-                    </span>
-                  )}
+                  {!gatewayStatus.loading && (() => {
+                    const isReconnecting =
+                      !gatewayStatus.connected &&
+                      (gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession);
+                    return (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border inline-flex items-center gap-1 ${
+                          gatewayStatus.connected
+                            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                            : isReconnecting
+                            ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30'
+                            : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                        }`}
+                      >
+                        {isReconnecting && <Loader2 size={9} className="animate-spin" />}
+                        {gatewayStatus.connected
+                          ? 'Gateway Online'
+                          : isReconnecting
+                          ? 'Connecting...'
+                          : 'Gateway Offline'}
+                      </span>
+                    );
+                  })()}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Enter any member&apos;s WhatsApp number to send the settlement report.
@@ -288,8 +461,23 @@ const TempWhatsAppReportModal = ({
 
           {/* Scrollable Body */}
           <form onSubmit={handleSendDirect} className="p-6 space-y-4 overflow-y-auto thin-scrollbar">
+            {/* Auto-Connecting Notice */}
+            {!gatewayStatus.loading && !gatewayStatus.connected && (gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession) && (
+              <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex items-center gap-2.5">
+                <Loader2 size={16} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
+                <div>
+                  <p className="text-xs font-black text-blue-800 dark:text-blue-200">
+                    Auto-Connecting Linked WhatsApp...
+                  </p>
+                  <p className="text-[11px] text-blue-700/90 dark:text-blue-300/80">
+                    Restoring your saved session automatically. This takes a couple seconds.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Offline Notice */}
-            {!gatewayStatus.loading && !gatewayStatus.connected && (
+            {!gatewayStatus.loading && !gatewayStatus.connected && !(gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession) && (
               <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 flex items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <AlertCircle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -317,22 +505,29 @@ const TempWhatsAppReportModal = ({
               </div>
             )}
 
-            {/* Country Code + Number Input */}
+            {/* Country Code + Number Input (+ Add to Queue) */}
             <div>
-              <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                Recipient WhatsApp Number *
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Recipients *
+                  {selectedRecipients.length > 0 && (
+                    <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[9.5px] normal-case">
+                      {selectedRecipients.length} selected
+                    </span>
+                  )}
+                </label>
+              </div>
               <div className="flex gap-2">
                 <select
                   value={countryCode}
                   onChange={(e) => setCountryCode(e.target.value)}
-                  className="w-32 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                  className="w-28 sm:w-32 px-2.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-xs sm:text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
                 >
                   {COUNTRY_CODES.map((c) => (
                     <option key={c.code} value={c.code}>{c.label}</option>
                   ))}
                 </select>
-                <div className="relative flex-1">
+                <div className="relative flex-1 min-w-0">
                   <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="tel"
@@ -341,40 +536,153 @@ const TempWhatsAppReportModal = ({
                       setPhoneNumber(e.target.value);
                       setStatusMessage(null);
                     }}
-                    placeholder="WhatsApp no. (e.g. 9876543210)"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && phoneNumber.trim()) {
+                        e.preventDefault();
+                        handleAddTempCustomNumber();
+                      }
+                    }}
+                    placeholder="Add WhatsApp no. (e.g. 9876543210)"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#0f1115] border border-slate-200 dark:border-slate-800 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-emerald-500"
                   />
                 </div>
+                <button
+                  type="button"
+                  onClick={handleAddTempCustomNumber}
+                  disabled={!phoneNumber.trim() || !typedValid || isSending}
+                  className="px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <Plus size={13} strokeWidth={2.75} /> Add
+                </button>
               </div>
             </div>
 
-            {/* Quick-Fill Member Pills */}
+            {/* Multi-Select Member Pills */}
             <div className="space-y-1.5">
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 inline-flex items-center gap-1.5">
-                <Users size={12} /> Quick-Fill Trip Member:
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 inline-flex items-center gap-1.5">
+                  <Users size={12} /> Select Trip Members:
+                </p>
+                {memberPhones.length > 0 && (
+                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      disabled={isSending}
+                      onClick={handleSelectAllTempMembers}
+                      className="text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    {selectedRecipients.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={isSending}
+                        onClick={() => { setSelectedRecipients([]); setDeliveryStatus({}); setStatusMessage(null); }}
+                        className="text-slate-500 hover:text-rose-500 cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               {memberPhones.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
-                  {memberPhones.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setPhoneNumber(m.phone);
-                        setStatusMessage(null);
-                      }}
-                      className="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 transition-colors"
-                    >
-                      {m.name} <span className="text-slate-400 font-normal">({m.phone})</span>
-                    </button>
-                  ))}
+                  {memberPhones.map((m) => {
+                    const e164 = normalizeDigitsToE164(m.phone, countryCode);
+                    const isSelected = selectedRecipients.some((r) => r.e164 === e164);
+                    const dStatus = deliveryStatus[e164]?.status;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={isSending}
+                        onClick={() => handleToggleTempMember(m)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors inline-flex items-center gap-1 cursor-pointer ${
+                          dStatus === 'error'
+                            ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700'
+                            : isSelected
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {dStatus === 'sending' ? (
+                          <Loader2 size={11} className="animate-spin" />
+                        ) : isSelected ? (
+                          <Check size={11} strokeWidth={3} />
+                        ) : null}
+                        {m.name} <span className="opacity-75 font-normal font-mono text-[10px]">({m.phone})</span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400">
-                  Tip: Save member WhatsApp numbers under <strong>Members</strong> in the blue banner for 1-click quick-fill.
+                  Tip: Save member WhatsApp numbers under <strong>Members</strong> in the blue banner for 1-click multi-select.
                 </p>
               )}
             </div>
+
+            {/* Dispatch Queue */}
+            {selectedRecipients.length > 0 && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0f1115] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Dispatch Queue ({selectedRecipients.length})
+                  </span>
+                  {failedTempRecipients.length > 0 && !isSending && (
+                    <button
+                      type="button"
+                      onClick={() => dispatchTempBatch(failedTempRecipients)}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer"
+                    >
+                      <RotateCcw size={10} /> Retry Failed ({failedTempRecipients.length})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedRecipients.map((r) => {
+                    const st = deliveryStatus[r.e164]?.status;
+                    return (
+                      <span
+                        key={r.e164}
+                        title={deliveryStatus[r.e164]?.error || r.e164}
+                        className={`inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-full text-[10px] font-bold border ${
+                          st === 'sent'
+                            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : st === 'error'
+                            ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                            : st === 'sending'
+                            ? 'bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                            : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                        }`}
+                      >
+                        {st === 'sending' && <Loader2 size={10} className="animate-spin" />}
+                        {st === 'sent' && <CheckCircle2 size={10} />}
+                        {st === 'error' && <AlertCircle size={10} />}
+                        <span>{r.name || r.e164}</span>
+                        {!isSending && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecipients((prev) => prev.filter((item) => item.e164 !== r.e164));
+                              setDeliveryStatus((prev) => {
+                                const next = { ...prev };
+                                delete next[r.e164];
+                                return next;
+                              });
+                            }}
+                            className="p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                          >
+                            <X size={10} strokeWidth={2.5} />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Verified Message Preview */}
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0f1115] overflow-hidden">
@@ -456,11 +764,15 @@ const TempWhatsAppReportModal = ({
 
                 <button
                   type="submit"
-                  disabled={isSending || !gatewayStatus.connected || !phoneNumber.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                  disabled={isSending || !gatewayStatus.connected || effectiveTempCount === 0}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                  {isSending ? 'Sending...' : 'Send on WhatsApp'}
+                  {isSending
+                    ? `Sending ${sendProgress.current}/${sendProgress.total}...`
+                    : effectiveTempCount > 1
+                    ? `Send to ${effectiveTempCount} Recipients`
+                    : 'Send on WhatsApp'}
                 </button>
               </div>
             </div>
