@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useImperativeHandle } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useImperativeHandle } from 'react';
 import { 
   FileText, 
   Users, 
@@ -40,6 +40,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Barcode from 'react-barcode';
 import { motion, AnimatePresence } from 'framer-motion';
 import { generateWhatsAppStatementImage } from '../../utils/whatsappReportImage';
+import { prewarmWhatsAppGateway } from '../../utils/whatsappPrewarm';
 import WhatsAppReportModal from './WhatsAppReportModal';
 import ProofViewer from '../ProofViewer';
 import useGroupStore from '../../store/useGroupStore';
@@ -189,6 +190,11 @@ const EnterpriseGroupReport = React.forwardRef(({
   // WhatsApp Image Share State
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [whatsappModalData, setWhatsappModalData] = useState(null);
+
+  // Silently wake sleeping Render WhatsApp bridge as soon as report view opens
+  useEffect(() => {
+    prewarmWhatsAppGateway();
+  }, []);
 
   // Member Details Modal State
   const [selectedMemberDetail, setSelectedMemberDetail] = useState(null);

@@ -15,6 +15,7 @@ import {
   Sun
 } from 'lucide-react';
 import api from '../utils/api';
+import { prewarmWhatsAppGateway } from '../utils/whatsappPrewarm';
 import useAuthStore from '../store/useAuthStore';
 import { useTheme } from '../context/ThemeContext';
 import MainLayout from '../layouts/MainLayout';
@@ -78,6 +79,10 @@ const PublicReportContent = () => {
     content: () => tempReportRef.current,
     documentTitle: `SmartSplit_Temp_Report_${resolvedReportId || tempTrip?.name || 'Document'}`
   });
+
+  useEffect(() => {
+    prewarmWhatsAppGateway();
+  }, []);
 
   useEffect(() => {
     let active = true;

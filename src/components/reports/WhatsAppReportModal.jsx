@@ -118,6 +118,8 @@ const WhatsAppReportModal = ({
     connected: false,
     status: 'connecting',
     hasSavedSession: false,
+    wakingUp: false,
+    isRemoteBridge: false,
     provider: null,
     unreachableReason: null
   });
@@ -167,12 +169,14 @@ const WhatsAppReportModal = ({
       }
 
       try {
-        const res = await api.get('/groups/whatsapp-status');
+        const res = await api.get('/groups/whatsapp-status', { timeout: 12000 });
         if (!active) return;
         const data = res.data || {};
         const connected = Boolean(data.connected);
         const rawStatus = data.status || (connected ? 'connected' : 'disconnected');
         const hasSavedSession = Boolean(data.hasSavedSession);
+        const wakingUp = Boolean(data.wakingUp);
+        const isRemoteBridge = Boolean(data.isRemoteBridge);
 
         setGatewayStatus({
           loading: false,
@@ -180,23 +184,31 @@ const WhatsAppReportModal = ({
           connected,
           status: rawStatus,
           hasSavedSession,
+          wakingUp,
+          isRemoteBridge,
           provider: data.provider || null,
           unreachableReason: null
         });
 
-        // Auto-poll every 2s until connected so saved sessions flip online automatically
-        if (!connected && (rawStatus === 'connecting' || hasSavedSession || !data.configured)) {
-          pollTimer = setTimeout(() => checkGateway(false), 2000);
+        // Auto-poll every 2s until connected so saved sessions & sleeping Render instances flip online automatically
+        const shouldPoll =
+          !connected &&
+          (rawStatus === 'connecting' || hasSavedSession || wakingUp || !data.configured);
+        if (shouldPoll) {
+          pollTimer = setTimeout(() => checkGateway(false), wakingUp ? 2500 : 2000);
         }
       } catch (err) {
         if (!active) return;
         const statusCode = err?.response?.status;
+        const isTimeoutOrNetwork = !statusCode || [502, 503, 504].includes(statusCode);
         setGatewayStatus({
           loading: false,
-          configured: false,
+          configured: isTimeoutOrNetwork,
           connected: false,
-          status: 'error',
-          hasSavedSession: false,
+          status: isTimeoutOrNetwork ? 'connecting' : 'error',
+          hasSavedSession: isTimeoutOrNetwork,
+          wakingUp: isTimeoutOrNetwork,
+          isRemoteBridge: false,
           provider: null,
           unreachableReason:
             statusCode === 404
@@ -205,7 +217,7 @@ const WhatsAppReportModal = ({
         });
 
         if (statusCode !== 404) {
-          pollTimer = setTimeout(() => checkGateway(false), 3000);
+          pollTimer = setTimeout(() => checkGateway(false), 2500);
         }
       }
     };
@@ -470,7 +482,10 @@ const WhatsAppReportModal = ({
   const isGatewayReconnecting =
     !isGatewayReady &&
     !gatewayStatus.unreachableReason &&
-    (gatewayStatus.loading || gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession);
+    (gatewayStatus.loading ||
+      gatewayStatus.status === 'connecting' ||
+      gatewayStatus.hasSavedSession ||
+      gatewayStatus.wakingUp);
 
   return (
     <AnimatePresence>
@@ -562,14 +577,20 @@ const WhatsAppReportModal = ({
               </motion.div>
             )}
 
-            {/* Reconnecting Notice (Auto-restoring linked session) */}
+            {/* Reconnecting / Render Wake-Up Notice (Auto-restoring linked session) */}
             {!gatewayStatus.loading && isGatewayReconnecting && (
               <div className="p-3 rounded-2xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 text-xs text-blue-900 dark:text-blue-200 flex items-center gap-2.5">
                 <Loader2 size={16} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
                 <div>
-                  <p className="font-extrabold">Auto-Connecting Linked WhatsApp...</p>
+                  <p className="font-extrabold">
+                    {gatewayStatus.wakingUp
+                      ? 'Waking Up WhatsApp Server...'
+                      : 'Auto-Connecting Linked WhatsApp...'}
+                  </p>
                   <p className="text-[11px] opacity-90 mt-0.5">
-                    Restoring your saved WhatsApp session automatically. Send will unlock in a moment.
+                    {gatewayStatus.wakingUp
+                      ? 'Render WhatsApp service is starting up (usually 15–30s). Send will unlock automatically — no refresh needed.'
+                      : 'Restoring your saved WhatsApp session automatically. Send will unlock in a moment.'}
                   </p>
                 </div>
               </div>

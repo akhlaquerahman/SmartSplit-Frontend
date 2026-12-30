@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import useAuthStore from '../store/useAuthStore';
 import api from '../utils/api';
+import { prewarmWhatsAppGateway } from '../utils/whatsappPrewarm';
 import { cn } from '../utils/cn';
 import { WhatsAppIcon } from '../components/reports/EnterpriseGroupReport';
 import {
@@ -154,6 +155,10 @@ const TempSettlement = () => {
       setSyncing(false);
     }
   }, [legacyKey, searchParams]);
+
+  useEffect(() => {
+    prewarmWhatsAppGateway();
+  }, []);
 
   useEffect(() => {
     if (user?._id) {

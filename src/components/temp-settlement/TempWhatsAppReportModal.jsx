@@ -83,7 +83,8 @@ const TempWhatsAppReportModal = ({
     connected: false,
     configured: false,
     status: 'connecting',
-    hasSavedSession: false
+    hasSavedSession: false,
+    wakingUp: false
   });
 
   const tripId = trip?._id || trip?.id;
@@ -113,33 +114,40 @@ const TempWhatsAppReportModal = ({
         setGatewayStatus((prev) => ({ ...prev, loading: true }));
       }
       try {
-        const { data } = await api.get('/groups/whatsapp-status');
+        const { data } = await api.get('/groups/whatsapp-status', { timeout: 12000 });
         if (!active) return;
         const connected = Boolean(data?.connected);
         const rawStatus = data?.status || (connected ? 'connected' : 'disconnected');
         const hasSavedSession = Boolean(data?.hasSavedSession);
+        const wakingUp = Boolean(data?.wakingUp);
 
         setGatewayStatus({
           loading: false,
           connected,
           configured: Boolean(data?.configured),
           status: rawStatus,
-          hasSavedSession
+          hasSavedSession,
+          wakingUp
         });
 
-        if (!connected && (rawStatus === 'connecting' || hasSavedSession || !data?.configured)) {
-          pollTimer = setTimeout(() => checkStatus(false), 2000);
+        if (!connected && (rawStatus === 'connecting' || hasSavedSession || wakingUp || !data?.configured)) {
+          pollTimer = setTimeout(() => checkStatus(false), wakingUp ? 2500 : 2000);
         }
-      } catch {
+      } catch (err) {
         if (!active) return;
+        const statusCode = err?.response?.status;
+        const isTimeoutOrNetwork = !statusCode || [502, 503, 504].includes(statusCode);
         setGatewayStatus({
           loading: false,
           connected: false,
-          configured: false,
-          status: 'error',
-          hasSavedSession: false
+          configured: isTimeoutOrNetwork,
+          status: isTimeoutOrNetwork ? 'connecting' : 'error',
+          hasSavedSession: isTimeoutOrNetwork,
+          wakingUp: isTimeoutOrNetwork
         });
-        pollTimer = setTimeout(() => checkStatus(false), 3000);
+        if (statusCode !== 404) {
+          pollTimer = setTimeout(() => checkStatus(false), 2500);
+        }
       }
     };
 
@@ -424,7 +432,9 @@ const TempWhatsAppReportModal = ({
                   {!gatewayStatus.loading && (() => {
                     const isReconnecting =
                       !gatewayStatus.connected &&
-                      (gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession);
+                      (gatewayStatus.status === 'connecting' ||
+                        gatewayStatus.hasSavedSession ||
+                        gatewayStatus.wakingUp);
                     return (
                       <span
                         className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border inline-flex items-center gap-1 ${
@@ -461,16 +471,24 @@ const TempWhatsAppReportModal = ({
 
           {/* Scrollable Body */}
           <form onSubmit={handleSendDirect} className="p-6 space-y-4 overflow-y-auto thin-scrollbar">
-            {/* Auto-Connecting Notice */}
-            {!gatewayStatus.loading && !gatewayStatus.connected && (gatewayStatus.status === 'connecting' || gatewayStatus.hasSavedSession) && (
+            {/* Auto-Connecting / Render Wake-Up Notice */}
+            {!gatewayStatus.loading &&
+              !gatewayStatus.connected &&
+              (gatewayStatus.status === 'connecting' ||
+                gatewayStatus.hasSavedSession ||
+                gatewayStatus.wakingUp) && (
               <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 flex items-center gap-2.5">
                 <Loader2 size={16} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
                 <div>
                   <p className="text-xs font-black text-blue-800 dark:text-blue-200">
-                    Auto-Connecting Linked WhatsApp...
+                    {gatewayStatus.wakingUp
+                      ? 'Waking Up WhatsApp Server...'
+                      : 'Auto-Connecting Linked WhatsApp...'}
                   </p>
                   <p className="text-[11px] text-blue-700/90 dark:text-blue-300/80">
-                    Restoring your saved session automatically. This takes a couple seconds.
+                    {gatewayStatus.wakingUp
+                      ? 'Render WhatsApp service is starting up (15–30s). It will unlock automatically — no refresh needed.'
+                      : 'Restoring your saved session automatically. This takes a couple seconds.'}
                   </p>
                 </div>
               </div>
