@@ -51,14 +51,25 @@ export const exportGroupToExcel = (group, expenses = [], settlements = [], summa
     const balance = Number(rec.netBalance || 0);
     const standing = balance > 0 ? `Gets back ₹${balance.toFixed(2)}` : balance < 0 ? `Owes ₹${Math.abs(balance).toFixed(2)}` : 'Settled';
 
+    const expensePaid = Number(rec.totalPaid || 0);
+    const settledOut = Number(rec.settlementPaid ?? rec.settledPaid ?? 0);
+    const expenseShare = Number(rec.totalShare || 0);
+    const settledIn = Number(rec.settlementReceived ?? rec.settledReceived ?? 0);
+    const paidAndSettled = (Math.round(expensePaid * 100) + Math.round(settledOut * 100)) / 100;
+    const shareAndRecd = (Math.round(expenseShare * 100) + Math.round(settledIn * 100)) / 100;
+
     return {
       '#': idx + 1,
       'Member Name': mem?.user?.name || rec.user?.name || 'Member',
       'Email': mem?.user?.email || rec.user?.email || '',
       'Mobile': mem?.user?.mobile || mem?.user?.mobileNumber || '',
       'Role': mem?.role || (group.createdBy?._id === memId ? 'admin' : 'member'),
-      'Total Paid (INR)': Number(rec.totalPaid || 0),
-      'Total Share (INR)': Number(rec.totalShare || 0),
+      'Paid & Settled (INR)': paidAndSettled,
+      'Share & Recd (INR)': shareAndRecd,
+      'Expense Paid (INR)': expensePaid,
+      'Settled Out (INR)': settledOut,
+      'Expense Share (INR)': expenseShare,
+      'Settled Recd (INR)': settledIn,
       'Net Balance (INR)': balance,
       'Standing': standing
     };
@@ -70,6 +81,10 @@ export const exportGroupToExcel = (group, expenses = [], settlements = [], summa
     { wch: 28 },
     { wch: 16 },
     { wch: 10 },
+    { wch: 20 },
+    { wch: 20 },
+    { wch: 18 },
+    { wch: 18 },
     { wch: 18 },
     { wch: 18 },
     { wch: 18 },
@@ -259,19 +274,21 @@ export const generateGroupReportPdf = (group, expenses = [], settlements = [], s
     const mem = (group?.members || []).find(m => (m.user?._id || m.user || '').toString() === memId);
     const balance = Number(rec.netBalance || 0);
     const balanceStr = balance > 0 ? `+INR ${balance.toFixed(2)}` : balance < 0 ? `-INR ${Math.abs(balance).toFixed(2)}` : 'SETTLED';
+    const paidAndSettled = (Math.round(Number(rec.totalPaid || 0) * 100) + Math.round(Number(rec.settlementPaid ?? rec.settledPaid ?? 0) * 100)) / 100;
+    const shareAndRecd = (Math.round(Number(rec.totalShare || 0) * 100) + Math.round(Number(rec.settlementReceived ?? rec.settledReceived ?? 0) * 100)) / 100;
 
     return [
       `${idx + 1}`,
       mem?.user?.name || rec.user?.name || 'Member',
-      `INR ${Number(rec.totalPaid || 0).toFixed(2)}`,
-      `INR ${Number(rec.totalShare || 0).toFixed(2)}`,
+      `INR ${paidAndSettled.toFixed(2)}`,
+      `INR ${shareAndRecd.toFixed(2)}`,
       balanceStr
     ];
   });
 
   autoTable(doc, {
     startY: currentY + 8,
-    head: [['#', 'Member Name', 'Total Paid', 'Total Share', 'Net Balance']],
+    head: [['#', 'Member Name', 'Paid & Settled', 'Share & Recd', 'Net Balance']],
     body: memberTableData,
     margin: { left: 40, right: 40, bottom: 45 },
     theme: 'grid',

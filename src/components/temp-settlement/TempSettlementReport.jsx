@@ -380,15 +380,27 @@ const TempSettlementReport = React.forwardRef(({
                   <tr className="bg-slate-50 dark:bg-slate-900/80 text-slate-500 dark:text-slate-400 text-[8px] sm:text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                     <th className="py-2 px-1.5 sm:py-3 sm:px-4 w-7 sm:w-12 text-center">#</th>
                     <th className="py-2 px-1.5 sm:py-3 sm:px-4">Member Name</th>
-                    <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right">Paid</th>
-                    <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right">Share</th>
-                    <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right">Balance</th>
+                    <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">
+                      <span className="hidden sm:inline">Paid &amp; Settled</span>
+                      <span className="sm:hidden">Paid &amp;<br />Settled</span>
+                    </th>
+                    <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">
+                      <span className="hidden sm:inline">Share &amp; Recd</span>
+                      <span className="sm:hidden">Share &amp;<br />Recd</span>
+                    </th>
+                    <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">Balance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-[#16181d]">
                   {summary.memberBalances.map((m, idx) => {
                     const isPos = m.netBalance > 0.01;
                     const isNeg = m.netBalance < -0.01;
+                    const expensePaid = Number(m.totalPaid || 0);
+                    const settledOut = Number(m.settledPaid || 0);
+                    const expenseShare = Number(m.totalShare || 0);
+                    const settledIn = Number(m.settledReceived || 0);
+                    const paidAndSettled = (Math.round(expensePaid * 100) + Math.round(settledOut * 100)) / 100;
+                    const shareAndRecd = (Math.round(expenseShare * 100) + Math.round(settledIn * 100)) / 100;
                     const avatarClass = memberColorById[m.memberId] || AVATAR_COLORS[idx % AVATAR_COLORS.length];
                     return (
                       <tr key={m.memberId} className="hover:bg-slate-50/70 dark:hover:bg-white/5 transition-colors">
@@ -424,11 +436,25 @@ const TempSettlementReport = React.forwardRef(({
                             </div>
                           </div>
                         </td>
-                        <td className="py-2 px-1.5 sm:py-3 sm:px-4 text-right font-mono text-[9px] sm:text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {formatInr(m.totalPaid)}
+                        <td
+                          className="py-2 px-1.5 sm:py-3 sm:px-4 text-right font-mono text-[9px] sm:text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap tabular-nums"
+                          title={
+                            settledOut > 0.005
+                              ? `Expense Paid: ${formatInr(expensePaid)} + Settled Paid: ${formatInr(settledOut)} = ${formatInr(paidAndSettled)}`
+                              : `Expense Paid: ${formatInr(expensePaid)}`
+                          }
+                        >
+                          {formatInr(paidAndSettled)}
                         </td>
-                        <td className="py-2 px-1.5 sm:py-3 sm:px-4 text-right font-mono text-[9px] sm:text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                          {formatInr(m.totalShare)}
+                        <td
+                          className="py-2 px-1.5 sm:py-3 sm:px-4 text-right font-mono text-[9px] sm:text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap tabular-nums"
+                          title={
+                            settledIn > 0.005
+                              ? `Expense Share: ${formatInr(expenseShare)} + Settled Received: ${formatInr(settledIn)} = ${formatInr(shareAndRecd)}`
+                              : `Expense Share: ${formatInr(expenseShare)}`
+                          }
+                        >
+                          {formatInr(shareAndRecd)}
                         </td>
                         <td className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">
                           <span

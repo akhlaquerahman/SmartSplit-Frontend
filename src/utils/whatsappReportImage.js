@@ -147,12 +147,14 @@ export const generateWhatsAppStatementImage = async ({
       rec.user?.phone ||
       ''
     ).trim();
+    const paidAndSettled = (Math.round(Number(rec.totalPaid || 0) * 100) + Math.round(Number(rec.settlementPaid ?? rec.settledPaid ?? 0) * 100)) / 100;
+    const shareAndRecd = (Math.round(Number(rec.totalShare || 0) * 100) + Math.round(Number(rec.settlementReceived ?? rec.settledReceived ?? 0) * 100)) / 100;
     return {
       mName,
       mMobile,
       role: mem?.role,
-      paid: Number(rec.totalPaid || 0),
-      share: Number(rec.totalShare || 0),
+      paid: paidAndSettled,
+      share: shareAndRecd,
       bal: Number(rec.netBalance || 0),
       rowHeight: mMobile ? 54 : 44
     };
@@ -417,8 +419,8 @@ export const generateWhatsAppStatementImage = async ({
   ctx.textAlign = 'left';
   ctx.fillText('MEMBER NAME', PAD + 62, curY + 20);
   ctx.textAlign = 'right';
-  ctx.fillText('TOTAL PAID', PAD + 680, curY + 20);
-  ctx.fillText('TOTAL SHARE', PAD + 880, curY + 20);
+  ctx.fillText('PAID & SETTLED', PAD + 680, curY + 20);
+  ctx.fillText('SHARE & RECD', PAD + 880, curY + 20);
   ctx.fillText('NET BALANCE', WIDTH - PAD - 20, curY + 20);
 
   let rowY = curY + 40;

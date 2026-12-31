@@ -180,6 +180,8 @@ const TempWhatsAppReportModal = ({
         user: memberMap[m.memberId] || { _id: m.memberId, name: m.name },
         totalPaid: m.totalPaid,
         totalShare: m.totalShare,
+        settlementPaid: m.settledPaid || 0,
+        settlementReceived: m.settledReceived || 0,
         netBalance: m.netBalance
       }))
     };

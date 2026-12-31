@@ -77,7 +77,7 @@ const EmailReportModal = ({
   const totalSettledAmount = useMemo(
     () =>
       (settlements || [])
-        .filter((s) => s.status === 'completed' || s.status === 'admin_approved')
+        .filter((s) => s.status === 'completed')
         .reduce((sum, s) => sum + Number(s.amount || 0), 0),
     [settlements]
   );

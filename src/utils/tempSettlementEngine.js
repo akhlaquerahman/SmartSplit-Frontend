@@ -275,8 +275,10 @@ export const buildWhatsAppSummaryText = (trip, summary) => {
         : m.netBalance < -0.01
           ? `Owes ${formatPdfCurrency(Math.abs(m.netBalance))}`
           : 'Settled';
+    const paidAndSettled = (Math.round(Number(m.totalPaid || 0) * 100) + Math.round(Number(m.settledPaid || 0) * 100)) / 100;
+    const shareAndRecd = (Math.round(Number(m.totalShare || 0) * 100) + Math.round(Number(m.settledReceived || 0) * 100)) / 100;
     lines.push(
-      `  • *${m.name}* — Paid: ${formatPdfCurrency(m.totalPaid)} | Share: ${formatPdfCurrency(m.totalShare)} | _${status}_`
+      `  • *${m.name}* — Paid & Settled: ${formatPdfCurrency(paidAndSettled)} | Share & Recd: ${formatPdfCurrency(shareAndRecd)} | _${status}_`
     );
   });
 
@@ -657,8 +659,8 @@ export const buildTempSettlementPdfDoc = (trip, summary, ownerName) => {
   doc.setTextColor(100, 116, 139);
   doc.text('#', marginX + 18, y + 14, { align: 'center' });
   doc.text('MEMBER NAME', marginX + 42, y + 14);
-  doc.text('PAID', marginX + 315, y + 14, { align: 'right' });
-  doc.text('SHARE', marginX + 405, y + 14, { align: 'right' });
+  doc.text('PAID & SETTLED', marginX + 315, y + 14, { align: 'right' });
+  doc.text('SHARE & RECD', marginX + 405, y + 14, { align: 'right' });
   doc.text('BALANCE', pageWidth - marginX - 14, y + 14, { align: 'right' });
   doc.setDrawColor(226, 232, 240);
   doc.line(marginX, y + headerH, pageWidth - marginX, y + headerH);
@@ -691,8 +693,10 @@ export const buildTempSettlementPdfDoc = (trip, summary, ownerName) => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(71, 85, 105);
-    doc.text(formatPdfCurrency(m.totalPaid), marginX + 315, ry + 18, { align: 'right' });
-    doc.text(formatPdfCurrency(m.totalShare), marginX + 405, ry + 18, { align: 'right' });
+    const paidAndSettled = (Math.round(Number(m.totalPaid || 0) * 100) + Math.round(Number(m.settledPaid || 0) * 100)) / 100;
+    const shareAndRecd = (Math.round(Number(m.totalShare || 0) * 100) + Math.round(Number(m.settledReceived || 0) * 100)) / 100;
+    doc.text(formatPdfCurrency(paidAndSettled), marginX + 315, ry + 18, { align: 'right' });
+    doc.text(formatPdfCurrency(shareAndRecd), marginX + 405, ry + 18, { align: 'right' });
 
     const isPos = m.netBalance > 0.01;
     const isNeg = m.netBalance < -0.01;

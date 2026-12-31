@@ -171,15 +171,17 @@ const PrintableReport = React.forwardRef(({ group }, ref) => {
               <tr className="bg-[#EFF6FF] text-[#475569]">
                 <th className="py-1 pl-2.5 font-[700] text-[9.5px] uppercase tracking-wider w-[24px]"></th>
                 <th className="py-1 font-[700] text-[9.5px] uppercase tracking-wider">Member Name</th>
-                <th className="py-1 font-[700] text-[9.5px] uppercase tracking-wider text-right w-[80px]">Paid</th>
-                <th className="py-1 font-[700] text-[9.5px] uppercase tracking-wider text-right w-[80px]">Share</th>
+                <th className="py-1 font-[700] text-[9.5px] uppercase tracking-wider text-right w-[90px]">Paid &amp; Settled</th>
+                <th className="py-1 font-[700] text-[9.5px] uppercase tracking-wider text-right w-[90px]">Share &amp; Recd</th>
                 <th className="py-1 pr-2.5 font-[700] text-[9.5px] uppercase tracking-wider text-right w-[95px]">Balance</th>
               </tr>
             </thead>
             <tbody className="bg-white">
               {memberList.map((record, idx) => {
                 const member = members.find(m => m.user?._id?.toString() === (record.user?._id?.toString() || record.user?.toString()));
-                const balance = record.netBalance || 0;
+                const balance = Number(record.netBalance || 0);
+                const paidAndSettled = (Math.round(Number(record.totalPaid || 0) * 100) + Math.round(Number(record.settlementPaid ?? record.settledPaid ?? 0) * 100)) / 100;
+                const shareAndRecd = (Math.round(Number(record.totalShare || 0) * 100) + Math.round(Number(record.settlementReceived ?? record.settledReceived ?? 0) * 100)) / 100;
                 return (
                   <tr key={idx} className="even:bg-[#FAFBFC] border-t border-[#E2E8F0]">
                     <td className="py-1 pl-2.5">
@@ -189,8 +191,8 @@ const PrintableReport = React.forwardRef(({ group }, ref) => {
                       <span className="font-[600] text-[10px] text-[#1E293B] leading-tight mr-2">{member?.user?.name || 'Unknown User'}</span>
                       <span className="text-[8.5px] text-[#64748B]">{member?.user?.email}</span>
                     </td>
-                    <td className="py-1 text-right font-[500] text-[10px] text-[#475569]">₹{record.totalPaid?.toFixed(2)}</td>
-                    <td className="py-1 text-right font-[500] text-[10px] text-[#475569]">₹{record.totalShare?.toFixed(2)}</td>
+                    <td className="py-1 text-right font-[500] text-[10px] text-[#475569]">₹{paidAndSettled.toFixed(2)}</td>
+                    <td className="py-1 text-right font-[500] text-[10px] text-[#475569]">₹{shareAndRecd.toFixed(2)}</td>
                     <td className="py-1 pr-2.5 text-right">
                       <span className={`inline-block font-[700] text-[8.5px] px-1.5 py-0.2 rounded-full ${
                         balance > 0 ? 'bg-[#DCFCE7] text-[#16A34A]' : 

@@ -762,9 +762,15 @@ const EnterpriseGroupReport = React.forwardRef(({
                     <tr className="bg-slate-50 dark:bg-slate-900/80 text-slate-500 dark:text-slate-400 text-[8px] sm:text-[11px] font-bold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                       <th className="py-2 px-1.5 sm:py-3 sm:px-4 w-7 sm:w-12 text-center">#</th>
                       <th className="py-2 px-1.5 sm:py-3 sm:px-4">Member Name</th>
-                      <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right">Paid</th>
-                      <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right">Share</th>
-                      <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right">Balance</th>
+                      <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">
+                        <span className="hidden sm:inline">Paid &amp; Settled</span>
+                        <span className="sm:hidden">Paid &amp;<br />Settled</span>
+                      </th>
+                      <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">
+                        <span className="hidden sm:inline">Share &amp; Recd</span>
+                        <span className="sm:hidden">Share &amp;<br />Recd</span>
+                      </th>
+                      <th className="py-2 px-1.5 sm:py-3 sm:px-4 text-right whitespace-nowrap">Balance</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-[#16181d]">
@@ -772,6 +778,12 @@ const EnterpriseGroupReport = React.forwardRef(({
                       const memberId = (record.user?._id || record.user || '').toString();
                       const member = members.find(m => (m.user?._id || m.user || '').toString() === memberId);
                       const balance = record.netBalance || 0;
+                      const expensePaid = Number(record.totalPaid || 0);
+                      const settledOut = Number(record.settlementPaid || 0);
+                      const expenseShare = Number(record.totalShare || 0);
+                      const settledIn = Number(record.settlementReceived || 0);
+                      const totalPaidAndSettled = (Math.round(expensePaid * 100) + Math.round(settledOut * 100)) / 100;
+                      const totalShareAndRecd = (Math.round(expenseShare * 100) + Math.round(settledIn * 100)) / 100;
                       const isMe = currentUser?._id && memberId === currentUser._id.toString();
                       const memberMobile = (
                         member?.user?.mobile ||
@@ -833,13 +845,27 @@ const EnterpriseGroupReport = React.forwardRef(({
                               </div>
                             ) : null}
                           </td>
-                          <td className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right font-semibold text-[8px] sm:text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                            ₹{Number(record.totalPaid || 0).toFixed(2)}
+                          <td
+                            className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right font-semibold text-[8px] sm:text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap tabular-nums"
+                            title={
+                              settledOut > 0.005
+                                ? `Expense Paid: ₹${expensePaid.toFixed(2)} + Settled Paid: ₹${settledOut.toFixed(2)} = ₹${totalPaidAndSettled.toFixed(2)}`
+                                : `Expense Paid: ₹${expensePaid.toFixed(2)}`
+                            }
+                          >
+                            ₹{totalPaidAndSettled.toFixed(2)}
                           </td>
-                          <td className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right font-semibold text-[8px] sm:text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                            ₹{Number(record.totalShare || 0).toFixed(2)}
+                          <td
+                            className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right font-semibold text-[8px] sm:text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap tabular-nums"
+                            title={
+                              settledIn > 0.005
+                                ? `Expense Share: ₹${expenseShare.toFixed(2)} + Settled Received: ₹${settledIn.toFixed(2)} = ₹${totalShareAndRecd.toFixed(2)}`
+                                : `Expense Share: ₹${expenseShare.toFixed(2)}`
+                            }
+                          >
+                            ₹{totalShareAndRecd.toFixed(2)}
                           </td>
-                          <td className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right">
+                          <td className="py-1.5 px-1.5 sm:py-3 sm:px-4 text-right align-middle">
                             <span
                               className={`inline-block font-extrabold text-[7px] sm:text-xs px-1.5 py-0.5 sm:px-3 sm:py-1 rounded-full whitespace-nowrap ${
                                 balance > 0
